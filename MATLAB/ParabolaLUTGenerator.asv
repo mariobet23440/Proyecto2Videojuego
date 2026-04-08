@@ -1,0 +1,24 @@
+%{
+Parabola LUT Generator
+Made By: Mario Betancourt (23440)
+Descripción: Genera una LUT de la al parábola
+%}
+
+clear; clc; clf;
+
+% VARIABLES
+fps = 30;                   % Frames por segundo [Hz]
+animation_time = 1;         % Segundos que dura la animación [s]
+N = fps*animation_time;     % Número total de muestras
+g = 9.81;                   % Aceleración debida a la gravedad [m/s^2]
+voy = 1;                    % Velocidad inicial [m/s]
+
+% VECTORES
+y = 0 :  : ;
+y = zeros([N, 1]);
+
+for n = 1:N
+    
+end
+
+
