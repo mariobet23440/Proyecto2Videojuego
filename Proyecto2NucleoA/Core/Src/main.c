@@ -178,10 +178,10 @@ int main(void)
 	renderTilemap(pos_x);
 
 	// Mover la "cámara" a la derecha lentamente
-	pos_x += 5;
+	pos_x += 10;
 
 	// Si llegamos al final del mapa, reiniciar
-	if (pos_x > (MAP_WIDTH - SCREEN_TILES_WIDTH) * TILE_SIZE) {
+	if (pos_x > 2*(MAP_WIDTH - SCREEN_TILES_WIDTH) * TILE_SIZE) {
 		pos_x = 0;
 	}
 

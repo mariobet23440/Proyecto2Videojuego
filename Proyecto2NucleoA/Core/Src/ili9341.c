@@ -257,27 +257,35 @@ void Rect(unsigned int x, unsigned int y, unsigned int w, unsigned int h,
 //***************************************************************************************************************************************
 // Función para dibujar un rectángulo relleno - parámetros ( coordenada x, cordenada y, ancho, alto, color)
 //***************************************************************************************************************************************
-void FillRect(unsigned int x, unsigned int y, unsigned int w, unsigned int h,
-		unsigned int c) {
-	LCD_CMD(0x02c); // write_memory_start
-	//	HAL_GPIO_WritePin(LCD_DC_GPIO_Port, LCD_DC_Pin, GPIO_PIN_SET);
-	//	HAL_GPIO_WritePin(LCD_CS_GPIO_Port, LCD_CS_Pin, GPIO_PIN_RESET);
-	LCD_DC_H();
-	LCD_CS_L();
+// Envío rápido de 8 bits sin tocar CS/DC (asume que ya están listos)
+static inline void SPI_Write8(uint8_t data) {
+    while (!(SPI1->SR & SPI_SR_TXE)); // Esperar a que el buffer esté vacío
+    *(volatile uint8_t *)&SPI1->DR = data;
+}
 
-	SetWindows(x, y, x + w - 1, y + h - 1);
-	unsigned int k = w * h * 2 - 1;
-	for (int i = 0; i < w; i++) {
-		for (int j = 0; j < h; j++) {
-			LCD_DATA(c >> 8);
-			LCD_DATA(c);
+// Envío de color 16 bits (RGB565)
+static inline void SPI_Write16(uint16_t color) {
+    SPI_Write8(color >> 8);   // Byte alto
+    SPI_Write8(color & 0xFF); // Byte bajo
+}
 
-			//LCD_DATA(bitmap[k]);
-			k = k - 2;
-		}
-	}
-	//	HAL_GPIO_WritePin(LCD_CS_GPIO_Port, LCD_CS_Pin, GPIO_PIN_SET);
-	LCD_CS_H();
+void FillRect(unsigned int x, unsigned int y, unsigned int w, unsigned int h, unsigned int c) {
+    SetWindows(x, y, x + w - 1, y + h - 1); // Define el área una sola vez
+
+    LCD_DC_H(); // Modo datos
+    LCD_CS_L(); // Activar pantalla
+
+    uint32_t total = w * h;
+    for (uint32_t i = 0; i < total; i++) {
+        // Usamos la versión rápida sin tocar pines
+        while (!(SPI1->SR & SPI_SR_TXE));
+        *(volatile uint8_t *)&SPI1->DR = (uint8_t)(c >> 8);
+        while (!(SPI1->SR & SPI_SR_TXE));
+        *(volatile uint8_t *)&SPI1->DR = (uint8_t)c;
+    }
+
+    while (SPI1->SR & SPI_SR_BSY); // Esperar a que termine el último bit
+    LCD_CS_H(); // Desactivar al final de toda la operación
 }
 //***************************************************************************************************************************************
 // Función para dibujar texto - parámetros ( texto, coordenada x, cordenada y, color, background)
