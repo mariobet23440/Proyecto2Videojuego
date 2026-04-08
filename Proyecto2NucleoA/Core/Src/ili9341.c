@@ -143,23 +143,21 @@ void LCD_Init(void) {
 //***************************************************************************************************************************************
 // Función para enviar comandos a la LCD - parámetro (comando)
 //***************************************************************************************************************************************
-//void LCD_CMD(uint8_t cmd) {
-//	LCD_CS_L();
-//	LCD_DC_L();
-//	// ESPERAR que SPI no esté ocupado PRIMERO
-//	while (SPI1->SR & SPI_SR_BSY);
-//	// Versión simple LL
-//	while (!(SPI1->SR & SPI_SR_TXE));  // Esperar TX empty
-//	SPI1->DR = cmd;                    // Escribir dato
-//	while (SPI1->SR & SPI_SR_BSY)
-//		;     // Esperar fin
-//
-//	LCD_CS_H();
-//}
+void LCD_CMD(uint8_t cmd) {
+	LCD_CS_L();
+	LCD_DC_L();
+	// ESPERAR que SPI no esté ocupado PRIMERO
+	while (SPI1->SR & SPI_SR_BSY)
+		;
+	// Versión simple LL
+	while (!(SPI1->SR & SPI_SR_TXE))
+		;  // Esperar TX empty
+	SPI1->DR = cmd;                    // Escribir dato
+	while (SPI1->SR & SPI_SR_BSY)
+		;     // Esperar fin
 
-/*
- * Esta función no es óptima.
- */
+	LCD_CS_H();
+}
 //***************************************************************************************************************************************
 // Función para enviar datos a la LCD - parámetro (dato)
 //***************************************************************************************************************************************
@@ -172,7 +170,8 @@ void LCD_DATA(uint8_t data) {
 //***************************************************************************************************************************************
 // Función para definir rango de direcciones de memoria con las cuales se trabajara (se define una ventana)
 //***************************************************************************************************************************************
-void SetWindows(unsigned int x1, unsigned int y1, unsigned int x2, unsigned int y2) {
+void SetWindows(unsigned int x1, unsigned int y1, unsigned int x2,
+		unsigned int y2) {
 	LCD_CMD(0x2a); // Set_column_address 4 parameters
 	LCD_DATA(x1 >> 8);
 	LCD_DATA(x1);
@@ -368,9 +367,6 @@ void LCD_Bitmap(unsigned int x, unsigned int y, unsigned int width,
 	//HAL_GPIO_WritePin(LCD_CS_GPIO_Port, LCD_CS_Pin, GPIO_PIN_SET);
 	LCD_CS_H();
 }
-
-// ¿Dónde está el write memory start?
-
 //***************************************************************************************************************************************
 // Función para dibujar una imagen a partir de un arreglo de colores (Bitmap) Formato (Color 16bit R 5bits G 6bits B 5bits) con color transparente
 //***************************************************************************************************************************************
@@ -385,7 +381,7 @@ void LCD_BitmapTransparent(uint16_t x, uint16_t y, uint16_t width,
 				// Comandos mínimos para un solo píxel
 				LCD_CS_L();
 				SetWindows(x + i, y + j, x + i, y + j);
-				LCD_CMD(0x02c); // Write memory start
+				LCD_CMD(0x02c);
 				LCD_DC_H();
 				LCD_DATA(pixel >> 8);
 				LCD_DATA(pixel & 0xFF);
@@ -394,13 +390,6 @@ void LCD_BitmapTransparent(uint16_t x, uint16_t y, uint16_t width,
 		}
 	}
 }
-
-/*
- * Hay una forma de mejorar esta función, para que pueda haber un fondo atrás que no sea un color sólido
- * Leemos la memoria de la LCD en la ventana, la procesamos dentro de la STM32 para que en el área que abarca
- * el sprite que no sea transparente se pongan encima los colores del sprite y la mostramos.
-*/
-
 //***************************************************************************************************************************************
 // Función para dibujar una imagen sprite - los parámetros columns = número de imagenes en el sprite, index = cual desplegar, flip = darle vuelta
 //***************************************************************************************************************************************
@@ -443,3 +432,4 @@ void LCD_Sprite(int x, int y, int width, int height, const uint16_t *bitmap,
 	//HAL_GPIO_WritePin(LCD_CS_GPIO_Port, LCD_CS_Pin, GPIO_PIN_SET);
 	LCD_CS_H();
 }
+

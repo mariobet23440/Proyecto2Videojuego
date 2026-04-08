@@ -1,0 +1,11 @@
+FUNCIÓN mostrar_tilemap
+    1. Dibujar Fondo Monocolo
+    2. start_col = int(posición del jugador / TILE_SIZE)
+    3. offset_x = posición del jugador % tile.size
+
+    N <- Ancho de la pantalla en pixeles // TILE_SIZE
+    M <- Alto de la pantalla en pixeles // TILE_SIZE
+
+    FOR idy IN RANGE(M)
+        FOR idx IN RANGE(N)
+            mapx = 
