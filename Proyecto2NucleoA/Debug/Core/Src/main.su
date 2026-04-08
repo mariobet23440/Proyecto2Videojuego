@@ -1,6 +1,7 @@
-../Core/Src/main.c:70:5:main	56	static
-../Core/Src/main.c:155:6:SystemClock_Config	88	static
-../Core/Src/main.c:203:13:MX_SPI1_Init	8	static
-../Core/Src/main.c:241:13:MX_USART2_UART_Init	8	static
-../Core/Src/main.c:274:13:MX_GPIO_Init	48	static
-../Core/Src/main.c:336:6:Error_Handler	4	static,ignoring_inline_asm
+../Core/Src/main.c:104:6:renderTilemap	48	static
+../Core/Src/main.c:141:5:main	16	static
+../Core/Src/main.c:200:6:SystemClock_Config	88	static
+../Core/Src/main.c:248:13:MX_SPI1_Init	8	static
+../Core/Src/main.c:286:13:MX_USART2_UART_Init	8	static
+../Core/Src/main.c:319:13:MX_GPIO_Init	48	static
+../Core/Src/main.c:381:6:Error_Handler	4	static,ignoring_inline_asm

@@ -32,7 +32,21 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+#define TILE_SIZE 			16
+#define SCREEN_WIDTH_PX 	320
+#define SCREEN_HEIGHT_PX	240
+#define SCREEN_TILES_WIDTH  20
+#define SCREEN_TILES_HEIGHT 15
 
+// Definición de colores (RGB565)
+#define COLOR_SKY        0x07FF  // Celeste
+#define COLOR_GROUND     0x0400  // Verde oscuro (Suelo)
+#define COLOR_BLOCK      0xF800  // Rojo (Bloques tipo 2)
+#define COLOR_DECO1      0xFFE0  // Amarillo (Decoración 3)
+#define COLOR_DECO2      0xF81F  // Magenta (Decoración 4)
+
+#define MAP_WIDTH 26
+#define MAP_HEIGHT 15
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -47,6 +61,33 @@ UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
 extern const uint16_t fondo[];
+
+const uint8_t sample_tilemap[MAP_HEIGHT][MAP_WIDTH] = {
+    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,2,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0,2,2,0,0,2,2,0,0,0,0,3,4,3,0},
+    {0,0,0,0,0,0,0,0,0,0,0,2,2,2,0,0,2,2,2,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,2,2,2,2,0,0,2,2,2,2,0,0,0,0,0,0},
+    {1,1,1,1,1,1,1,0,0,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1},
+    {1,1,1,1,1,1,1,0,0,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1}
+};
+
+// Arreglo para mapear el índice al color
+const uint16_t tile_colors[] = {
+    COLOR_SKY,    // 0
+    COLOR_GROUND, // 1
+    COLOR_BLOCK,  // 2
+    COLOR_DECO1,  // 3
+    COLOR_DECO2   // 4
+};
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -60,7 +101,37 @@ static void MX_SPI1_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+void renderTilemap(float camera_x) {
+    // Calculamos dónde empieza la cámara
+    uint32_t start_col = (uint32_t)((int)camera_x / TILE_SIZE);
+    uint16_t offset_x = (uint16_t)((int)camera_x % TILE_SIZE);
 
+    for (uint8_t idy = 0; idy < MAP_HEIGHT; idy++) {
+        // Dibujamos SCREEN_TILES_WIDTH + 1 para cubrir el espacio que deja el scroll
+        for (uint8_t idx = 0; idx <= SCREEN_TILES_WIDTH; idx++) {
+
+            uint32_t map_x = start_col + idx;
+
+            // Verificamos si estamos dentro de los límites del arreglo
+            if (map_x < MAP_WIDTH) {
+                uint8_t tile_index = sample_tilemap[idy][map_x];
+
+                // Obtenemos el color de nuestra paleta
+                uint16_t color = tile_colors[tile_index];
+
+                // Calculamos posición
+                int16_t x_pos = (idx * TILE_SIZE) - offset_x;
+                int16_t y_pos = idy * TILE_SIZE;
+
+                // Dibujamos el cuadrado sólido
+                FillRect(x_pos, y_pos, TILE_SIZE, TILE_SIZE, color);
+            } else {
+                // Si la cámara se sale del mapa, dibujamos negro o cielo
+                FillRect((idx * TILE_SIZE) - offset_x, idy * TILE_SIZE, TILE_SIZE, TILE_SIZE, 0x0000);
+            }
+        }
+    }
+}
 /* USER CODE END 0 */
 
 /**
@@ -96,51 +167,25 @@ int main(void)
   MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
   LCD_Init();
-
-  	LCD_Clear(0x00);
-  	FillRect(0, 0, 319, 239, 0xFFFF);
-  	FillRect(50, 60, 20, 20, 0xF800);
-  	FillRect(70, 60, 20, 20, 0x07E0);
-  	FillRect(90, 60, 20, 20, 0x001F);
-
-  	LCD_Bitmap(0, 0, 320, 240, fondo);
-  //	FillRect(0, 0, 319, 206, 0x421b);
-  //
-  	LCD_Print("Hola Mundo", 20, 100, 2, 0x001F, 0xCAB9);
-
-  	//LCD_Sprite(int x, int y, int width, int height, unsigned char bitmap[],int columns, int index, char flip, char offset);
-  	//LCD_Sprite(60,100,32,32,pesaSprite,4,3,0,1);
-
-  	//LCD_Bitmap(unsigned int x, unsigned int y, unsigned int width, unsigned int height, unsigned char bitmap[]);
-  	//LCD_Bitmap(0, 0, 320, 240, fondo);
-
-  	for (int x = 0; x < 319; x++) {
-  		LCD_Bitmap(x, 116, 15, 15, tile);
-  		LCD_Bitmap(x, 68, 15, 15, tile);
-  		LCD_Bitmap(x, 207, 15, 15, tile);
-  		LCD_Bitmap(x, 223, 15, 15, tile);
-  		x += 15;
-  	}
+  LCD_Clear(0x00);
+  float pos_x = 0;
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  while (1)
-  {
-    for (int x = 0; x < 319-24; x++) {
-		int anim = (x/10)%4;
-		// anim 0 1 2 3
-		LCD_Sprite(x, 100, 24, 30, sonics, 4, anim, 0, 0);
-		V_line( x -1, 100, 30, 0x0DFE);
-		HAL_Delay(0.5);
+  while (1) {
+	// Renderizar el mapa en la posición actual
+	renderTilemap(pos_x);
 
+	// Mover la "cámara" a la derecha lentamente
+	pos_x += 5;
+
+	// Si llegamos al final del mapa, reiniciar
+	if (pos_x > (MAP_WIDTH - SCREEN_TILES_WIDTH) * TILE_SIZE) {
+		pos_x = 0;
 	}
-	for (int var = 319-24; var > 0;  var--) {
-		int anim = (var / 10) % 4;
-		LCD_Sprite(var, 100, 24, 30, sonics, 4, anim, 1, 0);
-		V_line(var + 24, 100, 30, 0x0DFE);
-		HAL_Delay(1);
-	}
+
+	//HAL_Delay(10); // Controlar un poco la velocidad
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
