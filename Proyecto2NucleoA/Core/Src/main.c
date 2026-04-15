@@ -24,18 +24,36 @@
 /* USER CODE BEGIN Includes */
 #include "ili9341.h"
 #include "bitmaps.h"
+#include <string.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
+typedef struct
+{
+	float xo;
+	float yo;
+    float x;
+    float y;
+    float w;
+    float h;
+} Sprite;
+
+typedef struct
+{
+    float x;
+    float y;
+    float w;
+    float h;
+} CollissionBox;
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define TILE_SIZE 			16
-#define SCREEN_WIDTH_PX 	320
+#define SCREEN_WIDTH_PX 	240  //320
 #define SCREEN_HEIGHT_PX	240
-#define SCREEN_TILES_WIDTH  20
+#define SCREEN_TILES_WIDTH  15 //20
 #define SCREEN_TILES_HEIGHT 15
 
 // Definición de colores (RGB565)
@@ -45,13 +63,32 @@
 #define COLOR_DECO1      0xFFE0  // Amarillo (Decoración 3)
 #define COLOR_DECO2      0xF81F  // Magenta (Decoración 4)
 
-#define MAP_WIDTH 26
+
+#define COLOR_PLAYER     0x0000  // Jugador
+
+#define KEY_UP			 1
+#define KEY_DOWN		 2
+#define KEY_LEFT		 4
+#define KEY_RIGHT		 8
+
+#define COLLIDING_SCREEN_TOP    1
+#define COLLIDING_SCREEN_BOTTOM	2
+#define COLLIDING_SCREEN_LEFT	3
+#define COLLIDING_SCREEN_RIGHT	4
+
+#define MAP_WIDTH 240
 #define MAP_HEIGHT 15
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
 /* USER CODE BEGIN PM */
+// Digital Command/Data (D/C) - Pin de control
+#define LCD_DC_H()             (GPIOA->BSRR = GPIO_PIN_9)          // D/C en Alto (Datos)
+#define LCD_DC_L()             (GPIOA->BSRR = (uint32_t)GPIO_PIN_9 << 16) // D/C en Bajo (Comando)
 
+// Chip Select (CS) - Pin de habilitación
+#define LCD_CS_H()             (GPIOB->BSRR = GPIO_PIN_6)          // CS en Alto (Desactivar)
+#define LCD_CS_L()             (GPIOB->BSRR = (uint32_t)GPIO_PIN_6 << 16) // CS en Bajo (Activar)
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
@@ -62,22 +99,22 @@ UART_HandleTypeDef huart2;
 /* USER CODE BEGIN PV */
 extern const uint16_t fondo[];
 
-const uint8_t sample_tilemap[MAP_HEIGHT][MAP_WIDTH] = {
-    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,2,0,0,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,0,0,2,2,0,0,2,2,0,0,0,0,3,4,3,0},
-    {0,0,0,0,0,0,0,0,0,0,0,2,2,2,0,0,2,2,2,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,2,2,2,2,0,0,2,2,2,2,0,0,0,0,0,0},
-    {1,1,1,1,1,1,1,0,0,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1},
-    {1,1,1,1,1,1,1,0,0,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1}
+const int tilemap[15][240] = {
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 2, 2, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 2, 3, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0, 3, 0, 0, 3, 0, 0, 3, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0, 3, 0, 0, 3, 0, 0, 3, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 2, 3, 2, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 7, 0, 0, 0, 0, 0, 0, 0, 0, 6, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 7, 0, 0, 0, 0, 0, 0, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 0, 0, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 0, 0, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 7, 0, 0, 0, 0, 0, 0, 0, 0, 4, 5, 0, 0, 0, 0, 0, 0, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 0, 0, 8, 8, 8, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 0, 0, 8, 8, 8, 0, 0, 0, 0, 0, 6, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 7, 0, 8, 8, 8, 8, 8, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 4, 5, 0, 0, 0, 0, 0, 0, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 0, 0, 8, 8, 8, 8, 0, 0, 0, 0, 8, 8, 8, 8, 8, 0, 0, 8, 8, 8, 8, 0, 0, 0, 0, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 9}
 };
 
 // Arreglo para mapear el índice al color
@@ -88,6 +125,44 @@ const uint16_t tile_colors[] = {
     COLOR_DECO1,  // 3
     COLOR_DECO2   // 4
 };
+
+uint8_t uart_input[1];
+
+uint8_t x_input = 0;
+uint8_t y_input = 0;
+
+Sprite 		  Player = {0,0,0,0, TILE_SIZE, 2*TILE_SIZE};
+CollissionBox PlayerCollissionBox = {0,0, TILE_SIZE, 2*TILE_SIZE};
+
+CollissionBox wallBoxes[100]; // Un array para guardar las cajas sólidas
+int wallCount = 0;
+
+// Salto parabólico: 10 pasos de subida, 1 de pausa (ápice), 10 de bajada
+// Salto más alto: ~48 píxeles de altura total
+const int8_t jump_lut[] = {
+    -9, -8, -7, -6, -5, -4, -3, -2, -1, -1, -1, 0, // Subida potente (12 pasos)
+     0,                                            // Ápice (punto muerto)
+     0,  1,  1,  1,  2,  3,  4,  5,  6,  7,  8,  9  // Bajada acelerada (12 pasos)
+};
+
+uint8_t displayed_tiles[SCREEN_TILES_HEIGHT][SCREEN_TILES_WIDTH];
+
+// ... tus otras variables ...
+uint8_t last_offset_x = 255; // Inicializar con un valor imposible
+// Asegúrate que displayed_tiles esté inicializado en un valor que no sea un tile (ej. 255)
+// para forzar el primer dibujo.
+void initTileCache() {
+    for(int i=0; i<SCREEN_TILES_HEIGHT; i++) {
+        for(int j=0; j<SCREEN_TILES_WIDTH + 1; j++) {
+            displayed_tiles[i][j] = 255;
+        }
+    }
+}
+
+
+#define JUMP_STEPS (sizeof(jump_lut) / sizeof(jump_lut[0]))
+
+int8_t jumpIndex = -1;  // -1 significa "en reposo"
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -96,42 +171,291 @@ static void MX_GPIO_Init(void);
 static void MX_USART2_UART_Init(void);
 static void MX_SPI1_Init(void);
 /* USER CODE BEGIN PFP */
-
+void renderTilemap(float camera_x);
+void controlProcessing(void);
+uint8_t checkScreenCollission(CollissionBox b);
+void Physics(void);
+void buildCollisionMap(void);
+uint8_t checkAABBCollission(CollissionBox A, CollissionBox B);
+uint8_t isCollidingWithMap(CollissionBox box);
+uint8_t isGrounded(CollissionBox box);
+void renderTilemapBurst(float camera_x);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+// Trazar el tilemap
 void renderTilemap(float camera_x) {
-    // Calculamos dónde empieza la cámara
+
+    // Columna de inicio en tilemap (matriz)
+    uint32_t start_col = (uint32_t)((int)camera_x / TILE_SIZE);
+
+    // Offset horizontal respectro a matriz
+    uint16_t offset_x = (uint16_t)((int)camera_x % TILE_SIZE);
+
+    // Si el offset cambia, el cache por posición de pantalla queda invalidado
+    // porque todo se movió físicamente.
+    uint8_t force_redraw = (offset_x != last_offset_x);
+    // Esto evita que el mapa deba redibujarse si el jugador no se mueve
+
+    // Matriz temporal para marcar qué tiles ya se dibujaron en un batch vertical
+    // SCREEN_TILES_WIDTH + 1 para cubrir el tile extra del scroll
+    static uint8_t rendered_in_batch[SCREEN_TILES_HEIGHT][SCREEN_TILES_WIDTH + 1];
+    memset(rendered_in_batch, 0, sizeof(rendered_in_batch));
+
+    // Iterar sobre la porción del tilemap que se muestra en la pantalla
+    for (uint8_t idy = 0; idy < SCREEN_TILES_HEIGHT; idy++) {
+        for (uint8_t idx = 0; idx <= SCREEN_TILES_WIDTH; ) {
+
+            // Si este tile ya fue dibujado por un batch vertical de una fila superior, saltar
+            if (rendered_in_batch[idy][idx]) {
+                idx++;
+                continue;
+            }
+
+            // Columna del tilemap iterada
+            uint32_t map_x = start_col + idx;
+
+            // -- Tile iterado --
+            // Si la posición dentro del mapa excede el tamaño del mapa, se dibuja el tile 0 (cielo).
+            // Se usa un operador ternario (un if de una línea) para lograr esta condicional.
+            uint8_t current_tile = (map_x < MAP_WIDTH) ? tilemap[idy][map_x] : 0;
+
+            // Verificar si el tile necesita ser redibujado
+            if (force_redraw || current_tile != displayed_tiles[idy][idx]) {
+
+                // --- INICIO DEL BATCHING ---
+                // Batching: Agrupamiento de arreglos rectangulares de tiles
+
+                // Contador de tiles que pertenecen al batch (Horizontal)
+                uint8_t batch_w = 1;
+
+                // -- Buscar cuántos tiles a la derecha son iguales Y también necesitan redibujo --
+                while ((idx + batch_w) <= SCREEN_TILES_WIDTH) {
+                    uint32_t next_map_x = start_col + idx + batch_w;
+                    uint8_t next_tile = (next_map_x < MAP_WIDTH) ? tilemap[idy][next_map_x] : 0;
+
+                    if (next_tile == current_tile && (force_redraw || next_tile != displayed_tiles[idy][idx + batch_w])) {
+                        batch_w++;
+                    } else {
+                        break;
+                    }
+                }
+
+                // --- BATCHING VERTICAL ---
+                // Ahora buscamos si las filas de abajo tienen exactamente el mismo segmento de tiles
+                uint8_t batch_h = 1;
+                while ((idy + batch_h) < SCREEN_TILES_HEIGHT) {
+                    uint8_t row_match = 1;
+
+                    for (uint8_t b = 0; b < batch_w; b++) {
+                        uint32_t v_map_x = start_col + idx + b;
+                        uint8_t v_tile = (v_map_x < MAP_WIDTH) ? tilemap[idy + batch_h][v_map_x] : 0;
+
+                        // Si el tile de abajo es diferente o ya está bien en el cache, rompemos el batch vertical
+                        if (v_tile != current_tile || (!force_redraw && v_tile == displayed_tiles[idy + batch_h][idx + b])) {
+                            row_match = 0;
+                            break;
+                        }
+                    }
+
+                    if (row_match) {
+                        batch_h++;
+                    } else {
+                        break;
+                    }
+                }
+
+                // Dibujar el bloque completo (Batch Rectangular)
+                int16_t x_pos = (idx * TILE_SIZE) - offset_x;
+                int16_t y_pos = idy * TILE_SIZE;
+                uint16_t color = tile_colors[current_tile];
+
+                // Una sola llamada a la LCD para 'w * h' tiles
+                //FillRect(x_pos, y_pos, TILE_SIZE * batch_w, TILE_SIZE * batch_h, 0x00F000);
+                //HAL_Delay(1);
+                FillRect(x_pos, y_pos, TILE_SIZE * batch_w, TILE_SIZE * batch_h, color);
+
+                // Actualizamos el cache y la marca de "procesado" para todo el rectángulo
+                for (uint8_t h = 0; h < batch_h; h++) {
+                    for (uint8_t w = 0; w < batch_w; w++) {
+                        displayed_tiles[idy + h][idx + w] = current_tile;
+                        rendered_in_batch[idy + h][idx + w] = 1;
+                    }
+                }
+
+                idx += batch_w; // Saltamos los tiles ya procesados horizontalmente
+            } else {
+                idx++; // Si no cambió, pasamos al siguiente
+            }
+        }
+    }
+    last_offset_x = offset_x;
+}
+
+void renderTilemapBurst(float camera_x) {
     uint32_t start_col = (uint32_t)((int)camera_x / TILE_SIZE);
     uint16_t offset_x = (uint16_t)((int)camera_x % TILE_SIZE);
 
-    for (uint8_t idy = 0; idy < MAP_HEIGHT; idy++) {
-        // Dibujamos SCREEN_TILES_WIDTH + 1 para cubrir el espacio que deja el scroll
-        for (uint8_t idx = 0; idx <= SCREEN_TILES_WIDTH; idx++) {
+    // Buffer de una sola línea de píxeles (640 bytes en RAM)
+    // Usamos uint16_t para manejar los colores RGB565 directamente
+    static uint16_t line_buffer[SCREEN_WIDTH_PX];
 
-            uint32_t map_x = start_col + idx;
+    // Iteramos por cada fila de píxeles de la pantalla (no por tiles)
+    for (uint16_t y = 0; y < (SCREEN_TILES_HEIGHT * TILE_SIZE); y++) {
 
-            // Verificamos si estamos dentro de los límites del arreglo
-            if (map_x < MAP_WIDTH) {
-                uint8_t tile_index = sample_tilemap[idy][map_x];
+        // 1. Reconstrucción de la línea en RAM (Súper rápido)
+        uint8_t idy = y / TILE_SIZE; // Fila de la matriz tilemap
 
-                // Obtenemos el color de nuestra paleta
-                uint16_t color = tile_colors[tile_index];
+        for (uint16_t x = 0; x < SCREEN_WIDTH_PX; x++) {
+            uint32_t map_x = start_col + ((x + offset_x) / TILE_SIZE);
+            uint8_t tile = (map_x < MAP_WIDTH) ? tilemap[idy][map_x] : 0;
+            line_buffer[x] = tile_colors[tile];
+        }
 
-                // Calculamos posición
-                int16_t x_pos = (idx * TILE_SIZE) - offset_x;
-                int16_t y_pos = idy * TILE_SIZE;
+        // 2. Definir ventana para la línea actual (Burst de una sola fila)
+        SetWindows(0, y, SCREEN_WIDTH_PX - 1, y);
 
-                // Dibujamos el cuadrado sólido
-                FillRect(x_pos, y_pos, TILE_SIZE, TILE_SIZE, color);
-            } else {
-                // Si la cámara se sale del mapa, dibujamos negro o cielo
-                FillRect((idx * TILE_SIZE) - offset_x, idy * TILE_SIZE, TILE_SIZE, TILE_SIZE, 0x0000);
+        LCD_DC_H();
+        LCD_CS_L();
+
+        // 3. Envío en ráfaga a nivel de registros
+        volatile uint8_t *spi_dr = (volatile uint8_t *)&SPI1->DR;
+
+        for (uint16_t i = 0; i < SCREEN_WIDTH_PX; i++) {
+            uint16_t color = line_buffer[i];
+
+            // Byte alto
+            while (!(SPI1->SR & SPI_SR_TXE));
+            *spi_dr = (uint8_t)(color >> 8);
+
+            // Byte bajo
+            while (!(SPI1->SR & SPI_SR_TXE));
+            *spi_dr = (uint8_t)color;
+        }
+
+        while (SPI1->SR & SPI_SR_BSY);
+        LCD_CS_H();
+    }
+}
+
+void drawSprite(Sprite s, uint16_t c)
+{
+	// 1. Dibujar fondo sobre la posición anterior del sprite
+	FillRect(s.xo, s.yo, s.w, s.h, COLOR_SKY);
+
+	// 2. Dibujar sprite reposicionada
+	FillRect(s.x, s.y,s.w, s.h, c);
+}
+
+uint8_t isGrounded(CollissionBox box) {
+    box.y += 1; // Bajamos la caja un píxel imaginario
+    return isCollidingWithMap(box);
+}
+
+void controlProcessing(void) {
+    uint8_t input = uart_input[0];
+    CollissionBox nextPos = PlayerCollissionBox;
+
+    // --- MOVIMIENTO HORIZONTAL (Eje X) ---
+    if (input & KEY_LEFT)  nextPos.x -= 2;
+    if (input & KEY_RIGHT) nextPos.x += 2;
+
+    if (!isCollidingWithMap(nextPos)) {
+        Player.x = nextPos.x;
+        PlayerCollissionBox.x = nextPos.x;
+    }
+
+    // --- LÓGICA DE SALTO (Eje Y) ---
+    if (jumpIndex == -1) {
+        // Si no está saltando, checkear si quiere empezar (W y suelo)
+        if ((input & KEY_UP) && isGrounded(PlayerCollissionBox)) {
+            jumpIndex = 0;
+        } else {
+            // Gravedad constante cuando no salta (para caer de plataformas)
+            nextPos.y += 2;
+            if (!isCollidingWithMap(nextPos)) {
+                Player.y = nextPos.y;
+            }
+        }
+    } else {
+        // Estamos ejecutando la LUT
+        nextPos.y += jump_lut[jumpIndex];
+
+        if (!isCollidingWithMap(nextPos)) {
+            Player.y = nextPos.y;
+            jumpIndex++;
+
+            // Si terminamos la tabla, el salto acaba
+            if (jumpIndex >= JUMP_STEPS) jumpIndex = -1;
+        } else {
+            // Si choca con el techo (valor < 0) o suelo (valor > 0)
+            jumpIndex = -1;
+        }
+    }
+
+    PlayerCollissionBox.y = Player.y;
+}
+
+void Physics(void)
+{
+	uint8_t col = checkScreenCollission(PlayerCollissionBox);
+	if(col != COLLIDING_SCREEN_BOTTOM) Player.y += 1;
+}
+
+uint8_t checkScreenCollission(CollissionBox box)
+{
+    if (box.y <= 0)                      	return COLLIDING_SCREEN_TOP;
+    if (box.y + box.h >= SCREEN_HEIGHT_PX)  return COLLIDING_SCREEN_BOTTOM;
+    if (box.x <= 0)                      	return COLLIDING_SCREEN_LEFT;
+    if (box.x + box.w >= SCREEN_WIDTH_PX)   return COLLIDING_SCREEN_RIGHT;
+    return 0;
+}
+
+uint8_t checkAABBCollission(CollissionBox A, CollissionBox B)
+{
+    // Verificamos las 4 condiciones donde NO puede haber colisión:
+
+    if (A.x > (B.x + B.w)) return 0; 	// 1. ¿A está a la derecha de B?
+    if ((A.x + A.w) < B.x) return 0;	// 2. ¿A está a la izquierda de B?
+    if (A.y > (B.y + B.h)) return 0;	// 3. ¿A está debajo de B?
+    if ((A.y + A.h) < B.y) return 0;	// 4. ¿A está arriba de B?
+
+    // Si no se cumplió ninguna de las anteriores, las cajas se solapan
+    return 1;
+}
+
+void buildCollisionMap(void) {
+    wallCount = 0;
+    for (int y = 0; y < MAP_HEIGHT; y++) {
+        for (int x = 0; x < MAP_WIDTH; x++) {
+            if (tilemap[y][x] == 1) { // Si es una pared
+                wallBoxes[wallCount].x = x * TILE_SIZE;
+                wallBoxes[wallCount].y = y * TILE_SIZE;
+                wallBoxes[wallCount].w = TILE_SIZE;
+                wallBoxes[wallCount].h = TILE_SIZE;
+                wallCount++;
             }
         }
     }
 }
+
+uint8_t isCollidingWithMap(CollissionBox box) {
+    // Calculamos los bordes de la caja en coordenadas del tilemap
+    int left   = box.x / TILE_SIZE;
+    int right  = (box.x + box.w - 1) / TILE_SIZE;
+    int top    = box.y / TILE_SIZE;
+    int bottom = (box.y + box.h - 1) / TILE_SIZE;
+
+    // Revisar las esquinas de la caja dentro de la matriz
+    if (tilemap[top][left] != 0) return 1;    // Esquina superior izquierda
+    if (tilemap[top][right] != 0) return 1;   // Esquina superior derecha
+    if (tilemap[bottom][left] != 0) return 1; // Esquina inferior izquierda
+    if (tilemap[bottom][right] != 0) return 1;// Esquina inferior derecha
+
+    return 0; // No hay colisión
+}
+
 /* USER CODE END 0 */
 
 /**
@@ -166,26 +490,83 @@ int main(void)
   MX_USART2_UART_Init();
   MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
-  LCD_Init();
-  LCD_Clear(0x00);
-  float pos_x = 0;
+    LCD_Init();
+    LCD_Clear(0x00); // Fondo negro
+
+    // 1. Configurar posición inicial del jugador
+    Player.x = 10;
+    Player.y = 10;
+    Player.xo = 10;
+    Player.yo = 10;
+
+    // 2. Configurar su caja de colisiones inicial (Tamaño 8x8 por ejemplo)
+    PlayerCollissionBox.x = Player.x;
+    PlayerCollissionBox.y = Player.y;
+    PlayerCollissionBox.w = 8;
+    PlayerCollissionBox.h = 8;
+
+    // 3. Dibujar el mapa por primera vez
+    renderTilemap(0);
+
+    // 4. Activar la recepción por interrupción (IMPORTANTÍSIMO)
+    HAL_UART_Receive_IT(&huart2, uart_input, 1);
+
+    // Scroll automático del mapa
+    float pos_x = 0;
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  while (1) {
-	// Renderizar el mapa en la posición actual
-	renderTilemap(pos_x);
+  while (1)
+  {
+//	  // A. Guardamos la posición actual como "vieja" antes de movernos
+//	  Player.xo = Player.x;
+//	  Player.yo = Player.y;
+//
+//	  // B. Procesamos el movimiento y las colisiones
+//	  // Esta función ahora usa los bits de uart_input[0] y chequea el Tilemap
+//	  controlProcessing();
+//
+//	  // C. Renderizado optimizado
+//	  // Solo redibujamos si el jugador realmente cambió de posición
+//	  if (Player.x != Player.xo || Player.y != Player.yo)
+//	  {
+//		  // Aquí tu función de dibujo debería borrar la posición vieja
+//		  // (Player.xo, Player.yo) y pintar la nueva (Player.x, Player.y)
+//		  drawSprite(Player, COLOR_PLAYER);
+//
+//	  }
+//
+//	  // D. Control de framerate
+//	  // Un pequeño delay para que el juego no corra a velocidad luz
+//	  HAL_Delay(15);
 
-	// Mover la "cámara" a la derecha lentamente
-	pos_x += 10;
+	  // --- ANIMACIÓN DE SCROLL AUTOMÁTICO ---
 
-	// Si llegamos al final del mapa, reiniciar
-	if (pos_x > 2*(MAP_WIDTH - SCREEN_TILES_WIDTH) * TILE_SIZE) {
-		pos_x = 0;
-	}
+	        // Incremento de posición (Velocidad de scroll)
+	        // 3.0f es una velocidad decente para notar la fluidez.
+	        // Si el bus SPI es muy rápido, puedes subirlo a 5.0f.
+	  	  pos_x += 5.0f;
 
-	//HAL_Delay(10); // Controlar un poco la velocidad
+	        // Lógica de "Loop" del mapa:
+	        // Si llegamos al final del mapa (MAP_WIDTH * TILE_SIZE), restamos el ancho de pantalla
+	        // para que no intente dibujar fuera de los límites de la matriz tilemap.
+	        if (pos_x >= (uint32_t)((MAP_WIDTH - SCREEN_TILES_WIDTH) * TILE_SIZE)) {
+	            pos_x = 0;
+	        }
+
+	        // Llamada al renderizado con Batching 2D y Caching
+	  	  renderTilemapBurst(pos_x);
+
+	        // Opcional: Dibujar al jugador en una posición fija de la pantalla
+	        // para ver cómo el mundo se mueve "debajo" de él.
+	        // drawSprite(Player, COLOR_PLAYER);
+
+	        // Sincronización básica:
+	        // Un delay pequeño ayuda a estabilizar los FPS y evitar "tearing" visual.
+	        HAL_Delay(10);
+
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -371,7 +752,12 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
+    // Reenvía el caracter recibido a la PC para confirmar
+    HAL_UART_Transmit(&huart2, uart_input, 1, 10);
 
+    HAL_UART_Receive_IT(&huart2, uart_input, 1);
+}
 /* USER CODE END 4 */
 
 /**
