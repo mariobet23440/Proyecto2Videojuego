@@ -308,14 +308,14 @@ void drawSprite(Sprite s, uint16_t c)
 // COLISIONES
 // --------------------------------------------------------------------------------------------------------
 
-// Verificar si el jugador está aterrizado
 uint8_t isGrounded(CollissionBox box) {
-	// Dibujamos una caja imaginaria ligeramente desplazada hacia abajo
-	CollissionBox temp = box;
-    temp.y += 1.5*TILE_SIZE;
+    CollissionBox sensor;
+    sensor.x = box.x + 2;        // Un poco más estrecho para no chocar con paredes
+    sensor.w = box.w - 4;
+    sensor.y = box.y + box.h;    // Empezamos justo donde terminan los pies
+    sensor.h = 2;                // Solo 2 píxeles de grosor
 
-    // Revisar colisiones
-    return isCollidingWithMap(temp);
+    return isCollidingWithMap(sensor);
 }
 
 // Revisar colisiones entre el jugador y el mapa
@@ -363,74 +363,60 @@ uint8_t isCollidingWithMap(CollissionBox box) {
 // CONTROLES
 // --------------------------------------------------------------------------------------------------------
 
-// Lógica de control
 void controlProcessing(void) {
-	// Leer buffer de entrada serial
     uint8_t input = uart_input[0];
-
-    // Copia de la caja del jugador
     CollissionBox nextPos = PlayerCollissionBox;
 
     // --- MOVIMIENTO HORIZONTAL (Eje X) ---
-    // Movimiento horizontal por teclas
     if (input & KEY_LEFT)  nextPos.x -= 2;
     if (input & KEY_RIGHT) nextPos.x += 2;
 
-    // Si el jugador está colisionando con una esquina de la pantalla
-    // dejarlo quieto
     if (!isCollidingWithMap(nextPos)) {
         Player.x = nextPos.x;
         PlayerCollissionBox.x = nextPos.x;
     }
 
-    // --- LÓGICA DE SALTO (Eje Y) ---
-    // A. El jugador está tocando el suelo
-    if(isGrounded(PlayerCollissionBox))
-    {
-    	// A.1. El jugador no ha iniciado un salto Y quiere saltar
-    	if(jumpIndex == -1 && (input & KEY_UP)) {
-    		jumpIndex = 0; 					// Iniciar secuencia de salto
-    		player_state = STATE_JUMPING; 	// Modificar estado del jugador
-    	}
+    // --- LÓGICA DE SALTO Y GRAVEDAD (Eje Y) ---
+    // Recalculamos nextPos sobre el eje Y
+    nextPos = PlayerCollissionBox;
+    uint8_t grounded = isGrounded(PlayerCollissionBox);
+
+    if (player_state == STATE_JUMPING) {
+        // Ejecutar salto desde la LUT
+        nextPos.y += jump_lut[jumpIndex];
+
+        if (!isCollidingWithMap(nextPos)) {
+            Player.y = nextPos.y;
+            jumpIndex++;
+
+            // Si terminamos la LUT o chocamos, pasamos a estado de caída/idle
+            if (jumpIndex >= JUMP_STEPS) {
+                player_state = STATE_IDLE;
+                jumpIndex = -1;
+            }
+        } else {
+            // Chocó con el techo
+            player_state = STATE_IDLE;
+            jumpIndex = -1;
+        }
+    }
+    else {
+        // No estamos saltando: aplicar gravedad normal o detectar inicio de salto
+        if (grounded) {
+            player_state = STATE_IDLE; // Asegurar estado si estamos en el suelo
+            if (input & KEY_UP) {
+                jumpIndex = 0;
+                player_state = STATE_JUMPING;
+            }
+        } else {
+            // Caída libre (Gravedad)
+            nextPos.y += 2;
+            if (!isCollidingWithMap(nextPos)) {
+                Player.y = nextPos.y;
+            }
+        }
     }
 
-    // B. El jugador no está tocando el suelo
-    else
-    {
-    	// B.1. El jugador no toca el suelo porque hizo un salto
-    	if(player_state == STATE_JUMPING)
-    	{
-    		// Ejecutar la LUT
-			nextPos.y += jump_lut[jumpIndex];
-
-			// B.1.1. Si no está colisionando con el mapa, continuar movimiento
-			if (!isCollidingWithMap(nextPos)) {
-				Player.y = nextPos.y;
-				jumpIndex++;
-
-				// Si terminamos la tabla, el salto acaba
-				if (jumpIndex >= JUMP_STEPS) jumpIndex = -1;
-			}
-
-			// B.1.2. Si está colisionando con un objeto del mapa, detenerse
-			else {
-				jumpIndex = -1;
-				player_state = STATE_IDLE;
-			}
-    	}
-
-    	// B.2. El jugador no toca el suelo pero no hay secuencia de salto
-    	else {
-    		// Caer a velocidad constante
-			nextPos.y += 2;
-
-			// Si el jugador está colisionando con un elemento del mapa, detenerse
-			if (!isCollidingWithMap(nextPos)) Player.y = nextPos.y;
-		}
-    }
-
-
-    // Actualizar la posición del jugador
     PlayerCollissionBox.y = Player.y;
 }
 
@@ -517,6 +503,7 @@ int main(void)
 
 	  if(isGrounded(PlayerCollissionBox)) player_color = COLOR_BLUE;
 	  else	player_color = COLOR_RED;
+
 
 	  // D. Control de framerate
 	  // Un pequeño delay para que el juego no corra a velocidad luz
