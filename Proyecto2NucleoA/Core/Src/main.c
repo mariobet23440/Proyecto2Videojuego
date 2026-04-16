@@ -41,6 +41,8 @@ typedef struct
 
 typedef struct
 {
+	float xo;
+	float yo;
     float x;
     float y;
     float w;
@@ -51,9 +53,9 @@ typedef struct
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define TILE_SIZE 			16
-#define SCREEN_WIDTH_PX 	240  //320
+#define SCREEN_WIDTH_PX 	320
 #define SCREEN_HEIGHT_PX	240
-#define SCREEN_TILES_WIDTH  15 //20
+#define SCREEN_TILES_WIDTH  20
 #define SCREEN_TILES_HEIGHT 15
 
 // Definición de colores (RGB565)
@@ -63,6 +65,10 @@ typedef struct
 #define COLOR_DECO1      0xFFE0  // Amarillo (Decoración 3)
 #define COLOR_DECO2      0xF81F  // Magenta (Decoración 4)
 
+#define COLOR_RED        0xF800  // Rojo (Bloques tipo 2)
+#define COLOR_YELLOW     0xFFE0
+#define COLOR_GREEN      0x0700
+#define COLOR_BLUE       0x03D0
 
 #define COLOR_PLAYER     0x0000  // Jugador
 
@@ -123,8 +129,22 @@ const uint16_t tile_colors[] = {
     COLOR_GROUND, // 1
     COLOR_BLOCK,  // 2
     COLOR_DECO1,  // 3
-    COLOR_DECO2   // 4
+    COLOR_DECO2,   // 4
+	COLOR_BLOCK,  // 5
+	COLOR_DECO1,  // 6
+	COLOR_DECO2,   // 7
+	COLOR_BLOCK,  // 8
+	COLOR_DECO1,  // 9
+	COLOR_DECO2   // 10
 };
+
+enum PlayerStates
+{
+	STATE_IDLE,
+	STATE_JUMPING
+};
+
+uint8_t player_state = STATE_IDLE;
 
 uint8_t uart_input[1];
 
@@ -132,7 +152,8 @@ uint8_t x_input = 0;
 uint8_t y_input = 0;
 
 Sprite 		  Player = {0,0,0,0, TILE_SIZE, 2*TILE_SIZE};
-CollissionBox PlayerCollissionBox = {0,0, TILE_SIZE, 2*TILE_SIZE};
+CollissionBox PlayerCollissionBox = {0,0,0,0, TILE_SIZE, 2*TILE_SIZE};
+uint16_t	  player_color = COLOR_RED;
 
 CollissionBox wallBoxes[100]; // Un array para guardar las cajas sólidas
 int wallCount = 0;
@@ -174,171 +195,106 @@ static void MX_SPI1_Init(void);
 void renderTilemap(float camera_x);
 void controlProcessing(void);
 uint8_t checkScreenCollission(CollissionBox b);
-void Physics(void);
 void buildCollisionMap(void);
 uint8_t checkAABBCollission(CollissionBox A, CollissionBox B);
 uint8_t isCollidingWithMap(CollissionBox box);
 uint8_t isGrounded(CollissionBox box);
-void renderTilemapBurst(float camera_x);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+// --------------------------------------------------------------------------------------------------------
+// RENDERIZADO
+// --------------------------------------------------------------------------------------------------------
 // Trazar el tilemap
 void renderTilemap(float camera_x) {
-
-    // Columna de inicio en tilemap (matriz)
     uint32_t start_col = (uint32_t)((int)camera_x / TILE_SIZE);
-
-    // Offset horizontal respectro a matriz
     uint16_t offset_x = (uint16_t)((int)camera_x % TILE_SIZE);
-
-    // Si el offset cambia, el cache por posición de pantalla queda invalidado
-    // porque todo se movió físicamente.
     uint8_t force_redraw = (offset_x != last_offset_x);
-    // Esto evita que el mapa deba redibujarse si el jugador no se mueve
 
-    // Matriz temporal para marcar qué tiles ya se dibujaron en un batch vertical
-    // SCREEN_TILES_WIDTH + 1 para cubrir el tile extra del scroll
     static uint8_t rendered_in_batch[SCREEN_TILES_HEIGHT][SCREEN_TILES_WIDTH + 1];
     memset(rendered_in_batch, 0, sizeof(rendered_in_batch));
 
-    // Iterar sobre la porción del tilemap que se muestra en la pantalla
     for (uint8_t idy = 0; idy < SCREEN_TILES_HEIGHT; idy++) {
         for (uint8_t idx = 0; idx <= SCREEN_TILES_WIDTH; ) {
 
-            // Si este tile ya fue dibujado por un batch vertical de una fila superior, saltar
             if (rendered_in_batch[idy][idx]) {
                 idx++;
                 continue;
             }
 
-            // Columna del tilemap iterada
             uint32_t map_x = start_col + idx;
-
-            // -- Tile iterado --
-            // Si la posición dentro del mapa excede el tamaño del mapa, se dibuja el tile 0 (cielo).
-            // Se usa un operador ternario (un if de una línea) para lograr esta condicional.
             uint8_t current_tile = (map_x < MAP_WIDTH) ? tilemap[idy][map_x] : 0;
 
-            // Verificar si el tile necesita ser redibujado
             if (force_redraw || current_tile != displayed_tiles[idy][idx]) {
 
-                // --- INICIO DEL BATCHING ---
-                // Batching: Agrupamiento de arreglos rectangulares de tiles
-
-                // Contador de tiles que pertenecen al batch (Horizontal)
+                // 1. CALCULAR BATCH HORIZONTAL
                 uint8_t batch_w = 1;
-
-                // -- Buscar cuántos tiles a la derecha son iguales Y también necesitan redibujo --
                 while ((idx + batch_w) <= SCREEN_TILES_WIDTH) {
                     uint32_t next_map_x = start_col + idx + batch_w;
                     uint8_t next_tile = (next_map_x < MAP_WIDTH) ? tilemap[idy][next_map_x] : 0;
-
                     if (next_tile == current_tile && (force_redraw || next_tile != displayed_tiles[idy][idx + batch_w])) {
                         batch_w++;
-                    } else {
-                        break;
-                    }
+                    } else break;
                 }
 
-                // --- BATCHING VERTICAL ---
-                // Ahora buscamos si las filas de abajo tienen exactamente el mismo segmento de tiles
+                // 2. CALCULAR BATCH VERTICAL
                 uint8_t batch_h = 1;
                 while ((idy + batch_h) < SCREEN_TILES_HEIGHT) {
                     uint8_t row_match = 1;
-
                     for (uint8_t b = 0; b < batch_w; b++) {
                         uint32_t v_map_x = start_col + idx + b;
                         uint8_t v_tile = (v_map_x < MAP_WIDTH) ? tilemap[idy + batch_h][v_map_x] : 0;
-
-                        // Si el tile de abajo es diferente o ya está bien en el cache, rompemos el batch vertical
                         if (v_tile != current_tile || (!force_redraw && v_tile == displayed_tiles[idy + batch_h][idx + b])) {
                             row_match = 0;
                             break;
                         }
                     }
-
-                    if (row_match) {
-                        batch_h++;
-                    } else {
-                        break;
-                    }
+                    if (row_match) batch_h++;
+                    else break;
                 }
 
-                // Dibujar el bloque completo (Batch Rectangular)
+                // 3. LOGICA DE DIBUJO CON CLIPPING (Ya tenemos batch_w y batch_h)
                 int16_t x_pos = (idx * TILE_SIZE) - offset_x;
                 int16_t y_pos = idy * TILE_SIZE;
+                int16_t draw_w = TILE_SIZE * batch_w;
+                int16_t draw_h = TILE_SIZE * batch_h;
                 uint16_t color = tile_colors[current_tile];
 
-                // Una sola llamada a la LCD para 'w * h' tiles
-                //FillRect(x_pos, y_pos, TILE_SIZE * batch_w, TILE_SIZE * batch_h, 0x00F000);
-                //HAL_Delay(1);
-                FillRect(x_pos, y_pos, TILE_SIZE * batch_w, TILE_SIZE * batch_h, color);
+                // Recorte por la izquierda (puntos negativos)
+                if (x_pos < 0) {
+                    draw_w += x_pos;
+                    x_pos = 0;
+                }
+                // Recorte por la derecha (fuera de pantalla)
+                if (x_pos + draw_w > SCREEN_WIDTH_PX) {
+                    draw_w = SCREEN_WIDTH_PX - x_pos;
+                }
 
-                // Actualizamos el cache y la marca de "procesado" para todo el rectángulo
+                // Dibujar solo si queda algo visible
+                if (draw_w > 0 && draw_h > 0) {
+                    FillRect((uint16_t)x_pos, (uint16_t)y_pos, (uint16_t)draw_w, (uint16_t)draw_h, color);
+                }
+
+                // 4. ACTUALIZAR CACHE
                 for (uint8_t h = 0; h < batch_h; h++) {
                     for (uint8_t w = 0; w < batch_w; w++) {
                         displayed_tiles[idy + h][idx + w] = current_tile;
                         rendered_in_batch[idy + h][idx + w] = 1;
                     }
                 }
-
-                idx += batch_w; // Saltamos los tiles ya procesados horizontalmente
+                idx += batch_w;
             } else {
-                idx++; // Si no cambió, pasamos al siguiente
+                idx++;
             }
         }
     }
     last_offset_x = offset_x;
 }
 
-void renderTilemapBurst(float camera_x) {
-    uint32_t start_col = (uint32_t)((int)camera_x / TILE_SIZE);
-    uint16_t offset_x = (uint16_t)((int)camera_x % TILE_SIZE);
 
-    // Buffer de una sola línea de píxeles (640 bytes en RAM)
-    // Usamos uint16_t para manejar los colores RGB565 directamente
-    static uint16_t line_buffer[SCREEN_WIDTH_PX];
-
-    // Iteramos por cada fila de píxeles de la pantalla (no por tiles)
-    for (uint16_t y = 0; y < (SCREEN_TILES_HEIGHT * TILE_SIZE); y++) {
-
-        // 1. Reconstrucción de la línea en RAM (Súper rápido)
-        uint8_t idy = y / TILE_SIZE; // Fila de la matriz tilemap
-
-        for (uint16_t x = 0; x < SCREEN_WIDTH_PX; x++) {
-            uint32_t map_x = start_col + ((x + offset_x) / TILE_SIZE);
-            uint8_t tile = (map_x < MAP_WIDTH) ? tilemap[idy][map_x] : 0;
-            line_buffer[x] = tile_colors[tile];
-        }
-
-        // 2. Definir ventana para la línea actual (Burst de una sola fila)
-        SetWindows(0, y, SCREEN_WIDTH_PX - 1, y);
-
-        LCD_DC_H();
-        LCD_CS_L();
-
-        // 3. Envío en ráfaga a nivel de registros
-        volatile uint8_t *spi_dr = (volatile uint8_t *)&SPI1->DR;
-
-        for (uint16_t i = 0; i < SCREEN_WIDTH_PX; i++) {
-            uint16_t color = line_buffer[i];
-
-            // Byte alto
-            while (!(SPI1->SR & SPI_SR_TXE));
-            *spi_dr = (uint8_t)(color >> 8);
-
-            // Byte bajo
-            while (!(SPI1->SR & SPI_SR_TXE));
-            *spi_dr = (uint8_t)color;
-        }
-
-        while (SPI1->SR & SPI_SR_BSY);
-        LCD_CS_H();
-    }
-}
-
+// Dibujar sprite
 void drawSprite(Sprite s, uint16_t c)
 {
 	// 1. Dibujar fondo sobre la posición anterior del sprite
@@ -348,104 +304,27 @@ void drawSprite(Sprite s, uint16_t c)
 	FillRect(s.x, s.y,s.w, s.h, c);
 }
 
+// --------------------------------------------------------------------------------------------------------
+// COLISIONES
+// --------------------------------------------------------------------------------------------------------
+
+// Verificar si el jugador está aterrizado
 uint8_t isGrounded(CollissionBox box) {
-    box.y += 1; // Bajamos la caja un píxel imaginario
-    return isCollidingWithMap(box);
+	// Dibujamos una caja imaginaria ligeramente desplazada hacia abajo
+	CollissionBox temp = box;
+    temp.y += 1.5*TILE_SIZE;
+
+    // Revisar colisiones
+    return isCollidingWithMap(temp);
 }
 
-void controlProcessing(void) {
-    uint8_t input = uart_input[0];
-    CollissionBox nextPos = PlayerCollissionBox;
-
-    // --- MOVIMIENTO HORIZONTAL (Eje X) ---
-    if (input & KEY_LEFT)  nextPos.x -= 2;
-    if (input & KEY_RIGHT) nextPos.x += 2;
-
-    if (!isCollidingWithMap(nextPos)) {
-        Player.x = nextPos.x;
-        PlayerCollissionBox.x = nextPos.x;
-    }
-
-    // --- LÓGICA DE SALTO (Eje Y) ---
-    if (jumpIndex == -1) {
-        // Si no está saltando, checkear si quiere empezar (W y suelo)
-        if ((input & KEY_UP) && isGrounded(PlayerCollissionBox)) {
-            jumpIndex = 0;
-        } else {
-            // Gravedad constante cuando no salta (para caer de plataformas)
-            nextPos.y += 2;
-            if (!isCollidingWithMap(nextPos)) {
-                Player.y = nextPos.y;
-            }
-        }
-    } else {
-        // Estamos ejecutando la LUT
-        nextPos.y += jump_lut[jumpIndex];
-
-        if (!isCollidingWithMap(nextPos)) {
-            Player.y = nextPos.y;
-            jumpIndex++;
-
-            // Si terminamos la tabla, el salto acaba
-            if (jumpIndex >= JUMP_STEPS) jumpIndex = -1;
-        } else {
-            // Si choca con el techo (valor < 0) o suelo (valor > 0)
-            jumpIndex = -1;
-        }
-    }
-
-    PlayerCollissionBox.y = Player.y;
-}
-
-void Physics(void)
-{
-	uint8_t col = checkScreenCollission(PlayerCollissionBox);
-	if(col != COLLIDING_SCREEN_BOTTOM) Player.y += 1;
-}
-
-uint8_t checkScreenCollission(CollissionBox box)
-{
-    if (box.y <= 0)                      	return COLLIDING_SCREEN_TOP;
-    if (box.y + box.h >= SCREEN_HEIGHT_PX)  return COLLIDING_SCREEN_BOTTOM;
-    if (box.x <= 0)                      	return COLLIDING_SCREEN_LEFT;
-    if (box.x + box.w >= SCREEN_WIDTH_PX)   return COLLIDING_SCREEN_RIGHT;
-    return 0;
-}
-
-uint8_t checkAABBCollission(CollissionBox A, CollissionBox B)
-{
-    // Verificamos las 4 condiciones donde NO puede haber colisión:
-
-    if (A.x > (B.x + B.w)) return 0; 	// 1. ¿A está a la derecha de B?
-    if ((A.x + A.w) < B.x) return 0;	// 2. ¿A está a la izquierda de B?
-    if (A.y > (B.y + B.h)) return 0;	// 3. ¿A está debajo de B?
-    if ((A.y + A.h) < B.y) return 0;	// 4. ¿A está arriba de B?
-
-    // Si no se cumplió ninguna de las anteriores, las cajas se solapan
-    return 1;
-}
-
-void buildCollisionMap(void) {
-    wallCount = 0;
-    for (int y = 0; y < MAP_HEIGHT; y++) {
-        for (int x = 0; x < MAP_WIDTH; x++) {
-            if (tilemap[y][x] == 1) { // Si es una pared
-                wallBoxes[wallCount].x = x * TILE_SIZE;
-                wallBoxes[wallCount].y = y * TILE_SIZE;
-                wallBoxes[wallCount].w = TILE_SIZE;
-                wallBoxes[wallCount].h = TILE_SIZE;
-                wallCount++;
-            }
-        }
-    }
-}
-
+// Revisar colisiones entre el jugador y el mapa
 uint8_t isCollidingWithMap(CollissionBox box) {
     // Calculamos los bordes de la caja en coordenadas del tilemap
     int left   = box.x / TILE_SIZE;
-    int right  = (box.x + box.w - 1) / TILE_SIZE;
+    int right  = (box.x + box.w) / TILE_SIZE;
     int top    = box.y / TILE_SIZE;
-    int bottom = (box.y + box.h - 1) / TILE_SIZE;
+    int bottom = (box.y + box.h) / TILE_SIZE;
 
     // Revisar las esquinas de la caja dentro de la matriz
     if (tilemap[top][left] != 0) return 1;    // Esquina superior izquierda
@@ -455,6 +334,106 @@ uint8_t isCollidingWithMap(CollissionBox box) {
 
     return 0; // No hay colisión
 }
+
+//// Revisar colisiones con la pantalla
+//uint8_t checkScreenCollission(CollissionBox box)
+//{
+//    if (box.y <= 0)                      	return COLLIDING_SCREEN_TOP;
+//    if (box.y + box.h >= SCREEN_HEIGHT_PX)  return COLLIDING_SCREEN_BOTTOM;
+//    if (box.x <= 0)                      	return COLLIDING_SCREEN_LEFT;
+//    if (box.x + box.w >= SCREEN_WIDTH_PX)   return COLLIDING_SCREEN_RIGHT;
+//    return 0;
+//}
+//
+//// Revisar colisiones entre cajas
+//uint8_t checkAABBCollission(CollissionBox A, CollissionBox B)
+//{
+//    // Verificamos las 4 condiciones donde NO puede haber colisión:
+//
+//    if (A.x > (B.x + B.w)) return 0; 	// 1. ¿A está a la derecha de B?
+//    if ((A.x + A.w) < B.x) return 0;	// 2. ¿A está a la izquierda de B?
+//    if (A.y > (B.y + B.h)) return 0;	// 3. ¿A está debajo de B?
+//    if ((A.y + A.h) < B.y) return 0;	// 4. ¿A está arriba de B?
+//
+//    // Si no se cumplió ninguna de las anteriores, las cajas se solapan
+//    return 1;
+//}
+
+// --------------------------------------------------------------------------------------------------------
+// CONTROLES
+// --------------------------------------------------------------------------------------------------------
+
+// Lógica de control
+void controlProcessing(void) {
+	// Leer buffer de entrada serial
+    uint8_t input = uart_input[0];
+
+    // Copia de la caja del jugador
+    CollissionBox nextPos = PlayerCollissionBox;
+
+    // --- MOVIMIENTO HORIZONTAL (Eje X) ---
+    // Movimiento horizontal por teclas
+    if (input & KEY_LEFT)  nextPos.x -= 2;
+    if (input & KEY_RIGHT) nextPos.x += 2;
+
+    // Si el jugador está colisionando con una esquina de la pantalla
+    // dejarlo quieto
+    if (!isCollidingWithMap(nextPos)) {
+        Player.x = nextPos.x;
+        PlayerCollissionBox.x = nextPos.x;
+    }
+
+    // --- LÓGICA DE SALTO (Eje Y) ---
+    // A. El jugador está tocando el suelo
+    if(isGrounded(PlayerCollissionBox))
+    {
+    	// A.1. El jugador no ha iniciado un salto Y quiere saltar
+    	if(jumpIndex == -1 && (input & KEY_UP)) {
+    		jumpIndex = 0; 					// Iniciar secuencia de salto
+    		player_state = STATE_JUMPING; 	// Modificar estado del jugador
+    	}
+    }
+
+    // B. El jugador no está tocando el suelo
+    else
+    {
+    	// B.1. El jugador no toca el suelo porque hizo un salto
+    	if(player_state == STATE_JUMPING)
+    	{
+    		// Ejecutar la LUT
+			nextPos.y += jump_lut[jumpIndex];
+
+			// B.1.1. Si no está colisionando con el mapa, continuar movimiento
+			if (!isCollidingWithMap(nextPos)) {
+				Player.y = nextPos.y;
+				jumpIndex++;
+
+				// Si terminamos la tabla, el salto acaba
+				if (jumpIndex >= JUMP_STEPS) jumpIndex = -1;
+			}
+
+			// B.1.2. Si está colisionando con un objeto del mapa, detenerse
+			else {
+				jumpIndex = -1;
+				player_state = STATE_IDLE;
+			}
+    	}
+
+    	// B.2. El jugador no toca el suelo pero no hay secuencia de salto
+    	else {
+    		// Caer a velocidad constante
+			nextPos.y += 2;
+
+			// Si el jugador está colisionando con un elemento del mapa, detenerse
+			if (!isCollidingWithMap(nextPos)) Player.y = nextPos.y;
+		}
+    }
+
+
+    // Actualizar la posición del jugador
+    PlayerCollissionBox.y = Player.y;
+}
+
 
 /* USER CODE END 0 */
 
@@ -506,13 +485,11 @@ int main(void)
     PlayerCollissionBox.h = 8;
 
     // 3. Dibujar el mapa por primera vez
-    renderTilemap(0);
+    renderTilemap(100);
 
     // 4. Activar la recepción por interrupción (IMPORTANTÍSIMO)
     HAL_UART_Receive_IT(&huart2, uart_input, 1);
 
-    // Scroll automático del mapa
-    float pos_x = 0;
 
   /* USER CODE END 2 */
 
@@ -520,52 +497,30 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-//	  // A. Guardamos la posición actual como "vieja" antes de movernos
-//	  Player.xo = Player.x;
-//	  Player.yo = Player.y;
-//
-//	  // B. Procesamos el movimiento y las colisiones
-//	  // Esta función ahora usa los bits de uart_input[0] y chequea el Tilemap
-//	  controlProcessing();
-//
-//	  // C. Renderizado optimizado
-//	  // Solo redibujamos si el jugador realmente cambió de posición
-//	  if (Player.x != Player.xo || Player.y != Player.yo)
-//	  {
-//		  // Aquí tu función de dibujo debería borrar la posición vieja
-//		  // (Player.xo, Player.yo) y pintar la nueva (Player.x, Player.y)
-//		  drawSprite(Player, COLOR_PLAYER);
-//
-//	  }
-//
-//	  // D. Control de framerate
-//	  // Un pequeño delay para que el juego no corra a velocidad luz
-//	  HAL_Delay(15);
+	  // A. Guardamos la posición actual como "vieja" antes de movernos
+	  Player.xo = Player.x;
+	  Player.yo = Player.y;
 
-	  // --- ANIMACIÓN DE SCROLL AUTOMÁTICO ---
+	  // B. Procesamos el movimiento y las colisiones
+	  // Esta función ahora usa los bits de uart_input[0] y chequea el Tilemap
+	  controlProcessing();
 
-	        // Incremento de posición (Velocidad de scroll)
-	        // 3.0f es una velocidad decente para notar la fluidez.
-	        // Si el bus SPI es muy rápido, puedes subirlo a 5.0f.
-	  	  pos_x += 5.0f;
+	  // C. Renderizado optimizado
+	  // Solo redibujamos si el jugador realmente cambió de posición
+	  if (Player.x != Player.xo || Player.y != Player.yo)
+	  {
+		  // Aquí tu función de dibujo debería borrar la posición vieja
+		  // (Player.xo, Player.yo) y pintar la nueva (Player.x, Player.y)
+		  drawSprite(Player, player_color);
 
-	        // Lógica de "Loop" del mapa:
-	        // Si llegamos al final del mapa (MAP_WIDTH * TILE_SIZE), restamos el ancho de pantalla
-	        // para que no intente dibujar fuera de los límites de la matriz tilemap.
-	        if (pos_x >= (uint32_t)((MAP_WIDTH - SCREEN_TILES_WIDTH) * TILE_SIZE)) {
-	            pos_x = 0;
-	        }
+	  }
 
-	        // Llamada al renderizado con Batching 2D y Caching
-	  	  renderTilemapBurst(pos_x);
+	  if(isGrounded(PlayerCollissionBox)) player_color = COLOR_BLUE;
+	  else	player_color = COLOR_RED;
 
-	        // Opcional: Dibujar al jugador en una posición fija de la pantalla
-	        // para ver cómo el mundo se mueve "debajo" de él.
-	        // drawSprite(Player, COLOR_PLAYER);
-
-	        // Sincronización básica:
-	        // Un delay pequeño ayuda a estabilizar los FPS y evitar "tearing" visual.
-	        HAL_Delay(10);
+	  // D. Control de framerate
+	  // Un pequeño delay para que el juego no corra a velocidad luz
+	  HAL_Delay(15);
 
     /* USER CODE END WHILE */
 
