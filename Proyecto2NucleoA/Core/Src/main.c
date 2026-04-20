@@ -107,24 +107,26 @@ Player p1 = {
     .id = 1,
     .sprite = { .x = 50, .y = 150, .w = 16, .h = 16, .direction = DIRECTION_LEFT},
     .health = { .current = 100, .max = 100 },
-    .keyset = { .up = 0x01, .left = 0x02, .right = 0x04, .fire = 0x08 }
+    .keyset = { .up = 0x01, .left = 0x02, .right = 0x04, .fire = 0x08 },
+    .style  = { .color = COLOR_RED}
 };
 
 Player p2 = {
     .id = 2,
     .sprite = { .x = 250, .y = 150, .w = 16, .h = 16, .direction = DIRECTION_RIGHT },
     .health = { .current = 100, .max = 100 },
-    .keyset = { .up = 0x10, .left = 0x20, .right = 0x40, .fire = 0x80 }
+    .keyset = { .up = 0x10, .left = 0x20, .right = 0x40, .fire = 0x80 },
+	.style  = { .color = COLOR_BLUE}
 };
 
 // Estilos de las barras (pueden ser constantes)
-const BarStyle style_p1 = { .x = 10,  .y = 10, .w = 50, .h = 6, .color_full = 0x07E0, .color_empty = 0xF800, .inverted = 0 };
-const BarStyle style_p2 = { .x = 260, .y = 10, .w = 50, .h = 6, .color_full = 0x07E0, .color_empty = 0xF800, .inverted = 1 };
+const BarStyle style_p1 = { .x = 5,  .y = 30, .w = 100, .h = 15, .color_full = 0x07E0, .color_empty = 0xF800, .inverted = 0 };
+const BarStyle style_p2 = { .x = 215, .y = 30, .w = 100, .h = 15, .color_full = 0x07E0, .color_empty = 0xF800, .inverted = 1 };
+const BarFont  font_p1  = { .text = "PLAYER 1", .x = 5, .y = 5, .fontSize = 2, .color = COLOR_BLACK, .background = COLOR_SKY};
+const BarFont  font_p2  = { .text = "PLAYER 2", .x = 180, .y = 5, .fontSize = 2, .color = COLOR_BLACK, .background = COLOR_SKY};
 
 uint16_t p1_jump_idx = 0;
 uint16_t p2_jump_idx = 0;
-
-
 
 /* USER CODE END PV */
 
@@ -192,6 +194,10 @@ int main(void)
     // 3. Dibujar el mapa
     renderTilemap(tilemap, tile_colors);
 
+    // 4. Escrubf udrbvagw
+    LCD_Print(font_p1.text, font_p1.x, font_p1.y, font_p1.fontSize, font_p1.color, font_p1.background);
+    LCD_Print(font_p2.text, font_p2.x, font_p2.y, font_p2.fontSize, font_p2.color, font_p2.background);
+
     // 4. Activar la recepción por interrupción (IMPORTANTÍSIMO)
     HAL_UART_Receive_IT(&huart2, uart_input, 1);
 
@@ -201,58 +207,27 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-//	  // === I. UPDATE (Lógica y Física) ===
-//
-//	  // Actualizar posición del jugador (pasando jump_index por referencia)
-//	  player1 = Input(uart_input[0], player1, tilemap, &jump_index);
-//
-//	  // Actualizar posición de todas las balas activas
-//	  updateProjectiles();
-//
-//	  // === II. RENDER (Dibujo en pantalla) ===
-//
-//	  renderPlayer(player1);    // Dibuja al jugador y borra su rastro xo, yo
-//	  renderProjectiles();      // Dibuja balas y borra sus rastros viejos
-//	  RenderHealthBar(player1.hp_bar);
-//	  RenderHealthBar(player2.hp_bar);
-//
-//	  // === III. SYNC (Control de velocidad) ===
-//
-//	  HAL_Delay(15); // Aproximadamente 60 FPS
-//
-//	  // Actualizar coordenadas previas para el siguiente frame
-//	  player1.sprite.xo = player1.sprite.x;
-//	  player1.sprite.yo = player1.sprite.y;
-
-	  // --- A. ENTRADA ---
-	  // Supongamos que recibes un byte por UART que representa las teclas
-	  // raw_serial_input = Recibir_Byte_UART();
-
-	  // --- B. LÓGICA ---
-	  // Actualizamos el jugador (Pasamos p1 y recibimos el nuevo estado)
-	  // Nota: Si usas punteros como te sugerí antes, sería p1 = Input(..., &p1, ...);
+	  // -- A. Lógica de entradas --
 	  p1 = Input(uart_input[0], p1, tilemap, &p1_jump_idx);
 	  p2 = Input(uart_input[0], p2, tilemap, &p2_jump_idx);
 
 	  // Actualizar proyectiles y detectar colisiones
 	  updateProjectiles(&p1,&p2, tilemap);
 
-	  // --- C. RENDERIZADO ---
+	  // --- B. RENDERIZADO ---
 	  // Solo dibujamos lo que cambió para no saturar el bus SPI
-	  renderPlayer(p1);
-	  renderPlayer(p2);
+	  renderPlayerOptimized(&p1);
+	  renderPlayerOptimized(&p2);
 	  renderProjectiles();
 	  RenderHPBar(p1.health.current, p1.health.max, style_p1);
 	  RenderHPBar(p2.health.current, p2.health.max, style_p2);
 
+	  // --- C. ACTUALIZACIÓN ---
+	  updatePlayerPos(&p1);
+	  updatePlayerPos(&p2);
+
 	  // Control de framerate (aprox 30-60 fps)
 	  HAL_Delay(16);
-
-	  p1.sprite.xo = p1.sprite.x;
-	  p1.sprite.yo = p1.sprite.y;
-
-	  p2.sprite.xo = p2.sprite.x;
-	  p2.sprite.yo = p2.sprite.y;
 
     /* USER CODE END WHILE */
 

@@ -160,7 +160,8 @@ Player Input(uint8_t serial_input, Player player, uint16_t tilemap[TMP_Y_TILES][
 	// ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 	// Actualizar posición del jugador antes de renderizarlo.
-	Player output = {player.id, next_player, player.health, player.keyset};
+	Player output = player;
+	output.sprite = next_player;
 	return output;
 }
 
@@ -185,18 +186,67 @@ void renderTilemap(uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES], const uint16_t ti
 	}
 }
 
-void renderPlayer(Player player)
+void renderPlayer(Player *p)
 {
-	float xo = player.sprite.xo;
-	float yo = player.sprite.yo;
-	float x  = player.sprite.x;
-	float y  = player.sprite.y;
-	float w  = player.sprite.w;
-	float h  = player.sprite.h;
+	float xo = p->sprite.xo;
+	float yo = p->sprite.yo;
+	float x  = p->sprite.x;
+	float y  = p->sprite.y;
+	float w  = p->sprite.w;
+	float h  = p->sprite.h;
+	uint16_t color = p -> style.color;
 
 	FillRect(xo,yo,w,h,COLOR_SKY);
 
-	FillRect(x,y,w,h,COLOR_PLAYER);
+	FillRect(x,y,w,h,color);
+}
+
+void renderPlayerOptimized(Player *p) {
+    float x  = p->sprite.x;
+    float y  = p->sprite.y;
+    float xo = p->sprite.xo;
+    float yo = p->sprite.yo;
+    float w  = p->sprite.w;
+    float h  = p->sprite.h;
+    uint16_t color = p->style.color;
+
+    // 1. Si no se ha movido nada, no gastamos ciclos de CPU
+    if (x == xo && y == yo) return;
+
+    // 2. CASO ESPECIAL: Si el salto es muy grande (teletransportación)
+    // o no hay traslape, es mejor borrar todo y redibujar.
+    if (abs(x - xo) >= w || abs(y - yo) >= h) {
+        FillRect(xo, yo, w, h, COLOR_SKY); // Borrar viejo
+        FillRect(x, y, w, h, color);       // Dibujar nuevo
+        return;
+    }
+
+    // 3. OPTIMIZACIÓN POR FRANJAS (Solo actualizamos los bordes)
+
+    // --- MOVIMIENTO HORIZONTAL ---
+    if (x > xo) {
+        // Se movió a la derecha: borrar franja izquierda, dibujar franja derecha
+        FillRect(xo, yo, x - xo, h, COLOR_SKY);
+        FillRect(xo + w, y, x - xo, h, color);
+    }
+    else if (x < xo) {
+        // Se movió a la izquierda: borrar franja derecha, dibujar franja izquierda
+        FillRect(x + w, yo, xo - x, h, COLOR_SKY);
+        FillRect(x, y, xo - x, h, color);
+    }
+
+    // --- MOVIMIENTO VERTICAL ---
+    if (y > yo) {
+        // Se movió hacia abajo: borrar franja superior, dibujar franja inferior
+        // Usamos el nuevo 'x' para evitar dejar pixeles huérfanos en diagonal
+        FillRect(x, yo, w, y - yo, COLOR_SKY);
+        FillRect(x, yo + h, w, y - yo, color);
+    }
+    else if (y < yo) {
+        // Se movió hacia arriba: borrar franja inferior, dibujar franja superior
+        FillRect(x, y + h, w, yo - y, COLOR_SKY);
+        FillRect(x, y, w, yo - y, color);
+    }
 }
 
 // Renderizar Proyectiles
@@ -220,6 +270,48 @@ void renderProjectiles(void) {
                      p1_bullets[i].sprite.w, p1_bullets[i].sprite.h, COLOR_SKY);
             p1_bullets[i].sprite.xo = 0; // Evitar que siga borrando en cada frame
         }
+    }
+}
+
+void renderPlayerAnimated(Player *p, uint16_t jump_idx) {
+    // 1. DIMENSIONES BASE
+    float x = p->sprite.x;
+    float y = p->sprite.y;
+    float w = p->sprite.w;
+    float h = p->sprite.h;
+
+    // 2. LÓGICA DE DEFORMACIÓN (Calculamos el nuevo tamaño)
+    float draw_w = w;
+    float draw_h = h;
+    float offset_x = 0;
+
+    if (jump_idx > 0 && jump_idx < 12) { // Subiendo (Estiramiento)
+        draw_h += 4;
+        draw_w -= 2;
+        offset_x = 1;
+    }
+    else if (jump_idx >= 12) { // Cayendo (Se estira un poco menos)
+        draw_h += 2;
+        draw_w -= 1;
+        offset_x = 0.5;
+    }
+
+    // 3. EL BORRADO CRÍTICO
+    // Borramos un área un poco más grande (p.ej. +4 píxeles por lado)
+    // en la posición ANTERIOR para asegurar que no queden restos.
+    FillRect(p->sprite.xo - 2, p->sprite.yo - 2, w + 6, h + 6, COLOR_SKY);
+
+    // 4. EL DIBUJO NUEVO
+    FillRect(x + offset_x, y, draw_w, draw_h, p->style.color);
+
+    // 5. OJO: Los "Ojos" (Opcional para dar dirección)
+    uint16_t eye_color = COLOR_BLACK;
+    float eye_w = 2;
+    float eye_h = 2;
+    if(p->sprite.direction == DIRECTION_RIGHT) {
+        FillRect(x + offset_x + draw_w - 4, y + 4, eye_w, eye_h, eye_color);
+    } else {
+        FillRect(x + offset_x + 2, y + 4, eye_w, eye_h, eye_color);
     }
 }
 
@@ -365,6 +457,12 @@ void updateProjectiles(Player *p1, Player *p2, uint16_t tilemap[TMP_Y_TILES][TMP
     }
 }
 
+
 // --------------------------------------------------------------------------------------------
-// GUI
+// GENERAL
 // --------------------------------------------------------------------------------------------
+void updatePlayerPos(Player *p)
+{
+	p->sprite.xo = p->sprite.x;
+	p->sprite.yo = p->sprite.y;
+}

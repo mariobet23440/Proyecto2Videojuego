@@ -24,14 +24,19 @@
 #define SCREEN_WIDTH_TILES  20
 #define SCREEN_HEIGHT_TILES 15
 
-// Definición de colores (RGB565)
+// Definición de colores de tilemap (RGB565)
 #define COLOR_SKY        0x07FF  // Celeste
 #define COLOR_GROUND     0x0400  // Verde oscuro (Suelo)
 #define COLOR_BLOCK      0xF800  // Rojo (Bloques tipo 2)
 #define COLOR_DECO1      0xFFE0  // Amarillo (Decoración 3)
 #define COLOR_DECO2      0xF81F  // Magenta (Decoración 4)
-
 #define COLOR_PLAYER     0x0000  // Jugador
+
+// Definición de colores de uso general (RGB565)
+#define COLOR_RED       0xF800
+#define COLOR_BLUE      0x001F
+#define COLOR_BLACK     0x0000
+#define COLOR_WHITE     0xFFFF
 
 // Dimensiones de Tilemap
 #define TMP_X_TILES   20
@@ -77,6 +82,15 @@ typedef struct {
     uint8_t inverted;
 } BarStyle;
 
+typedef struct {
+	char *text;
+	int x;
+	int y;
+	int fontSize;
+	int color;
+	int background;
+} BarFont;
+
 typedef struct{
 	uint8_t up;
 	uint8_t down;
@@ -86,10 +100,15 @@ typedef struct{
 } Keyset;
 
 typedef struct {
+	uint16_t color;
+} PlayerStyle;
+
+typedef struct {
     uint16_t id;
     Sprite sprite;
     Health health;
     Keyset keyset;
+    PlayerStyle style;
 } Player;
 
 typedef struct {
@@ -114,7 +133,9 @@ extern Projectile p1_bullets[MAX_PROJECTILES];
 // -----------------------------------------------------------------------------
 Player Input(uint8_t serial_input, Player player, uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES], uint16_t* jump_index);
 void renderTilemap(uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES], const uint16_t tile_colors[]);
-void renderPlayer(Player player);
+void renderPlayer(Player *p);
+void renderPlayerOptimized(Player *p);
+void renderPlayerAnimated(Player *p, uint16_t jump_idx);
 void renderProjectiles(void);
 void RenderHPBar(float current, float max, BarStyle style);
 uint8_t isGrounded(Sprite player, uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES]);
@@ -123,6 +144,6 @@ uint8_t mapCollissionCheck(Sprite player, uint16_t tilemap[TMP_Y_TILES][TMP_X_TI
 void initProjectiles(void);
 void createProjectile(Sprite player, int8_t dir);
 void updateProjectiles(Player *p1, Player *p2, uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES]);
-
+void updatePlayerPos(Player *player);
 
 #endif /* INC_GAME_ENGINE_H_ */
