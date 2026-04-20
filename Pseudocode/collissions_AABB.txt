@@ -1,0 +1,13 @@
+COLISIONES AABB - PSEUDOCÓDIGO
+CREADO POR: Mario Alejandro Betancourt Franco
+DESCRIPCIÓN: Detectar colisiones entre objetos AABB
+
+% Basado en el código de la presentación, con lógica invertida
+FUNCTION checkAABBCollission(SPRITE A, SPRITE B):
+    % Si cualquiera de las condiciones es falsa
+    IF(A.x + A.w <= B.x) RETURN FALSE
+    IF(B.x + B.w <= A.x) RETURN FALSE
+    IF(A.y + A.h <= B.y) RETURN FALSE
+    IF(B.x + B.w <= A.x) RETURN FALSE
+    
+    RETURN TRUE

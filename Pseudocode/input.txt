@@ -1,0 +1,113 @@
+% PROCESAMIENTO DE ENTRADAS (INPUT) - PSEUDOCÓDIGO
+% CREADO POR: Mario Alejandro Betancourt Franco
+
+% ANÁLISIS I/O
+% ENTRADAS: Caracter de puerto serial
+% PROCESO: Calcular posición en frame siguiente de jugador
+% SALIDAS: Posición de jugador actualizada
+
+% CONSTANTES
+CHAR     KEY_UP         <- 'W'
+CHAR     KEY_DOWN       <- 'S'
+CHAR     KEY_LEFT       <- 'A'
+CHAR     KEY_RIGHT      <- 'D'
+FLOAT    delta_x        <- Desplazamiento horizontal 
+FLOAT    terminal_speed <- Rapidez terminal de caida de jugador
+FLOAT[]  jump_deltay    <- Tabla de consulta de
+                            desplazamientos verticales
+                            al saltar.
+
+% Nota 1: jump_deltay[0] = 0
+% Nota 2: Para que el jugador suba jump_deltay < 0.
+           Para que el jugador baje jump_deltay > 0.
+
+% ESTRUCTURAS DE DATOS
+STRUCT PLAYER : Estructura que representa un jugador (un rectángulo)
+    - x : Posición x en pantalla de esquina superior izquierda
+    - y : Posición y en pantalla de esquina superior izquierda
+    - w : Ancho de rectángulo
+    - h : Altura de rectángulo 
+    - jump_index : Índice actual en LUT de salto (jump_deltay)
+
+% FUNCIONES EXTERNAS
+isGrounded(PLAYER player)   -> Revisa colisiones entre el jugador y el suelo.
+                               Si el jugador toca el suelo devuelve TRUE.
+
+checkCollissionsWithMap(PLAYER player) -> Devuelve TRUE si el jugador colisiona
+                                          con un elemento de la escena
+
+FUNCTION Input(E CHAR serial_input, E PLAYER player)
+    % Copia temporal de estructura de jugador
+    PLAYER next_player <- player 
+
+    % Variable interna para desplazamiento aplicado
+    FLOAT delta_y <- 0
+
+    % ----------------------------------------------------------------
+    % MOVIMIENTO HORIZONTAL
+    
+    % Bandera indicando direccion
+    BOOL moving_left <- FALSE
+
+    % Movimiento a la izquierda
+    IF(serial_input == KEY_LEFT):  
+        next_player.x <- next_player.x - delta_x
+        moving_left <- TRUE
+
+    % Movimiento a la derecha
+    IF(serial_input == KEY_RIGHT): 
+        next_player.x <- next_player.x + delta_x
+        moving_left <- FALSE
+
+    % Si el movimiento resulta en una colisión, retroceder
+    % horizontalmente pixel por pixel hasta no colisionar
+    WHILE(checkCollissionsWithMap(next_player)):
+        IF(moving_left):
+            next_player.x <- next_player.x + 1
+        ELSE:
+            next_player.x <- next_player.x - 1
+
+    % ----------------------------------------------------------------
+
+    % ----------------------------------------------------------------
+    % MOVIMIENTO VERTICAL
+    % Condición A. El jugador está tocando el suelo
+    IF(isGrounded(next_player)):
+        % A.1. Si la tecla UP está presionada, saltar
+        IF(serial_input == KEY_UP): 
+            jump_index <- 1
+            next_player.y <- next_player.y + jump_deltay[1]
+
+        % A.2. Si la tecla UP no está presionada, pegarse al suelo
+        ELSE:  
+            jump_index <- 0
+            next_player.y <- next_player.y
+
+
+    % Condición B. El jugador no está tocando el suelo
+    ELSE:
+
+        % B.1. Si la LUT no se termina, usar LUT
+        IF(jump_index < (LENGTH(jump_deltay) - 1)):
+            % Aplicar desplazamiento con LUT
+            jump_index <- jump_index + 1
+            next_player.y <- next_player.y + jump_deltay[jump_index]
+
+        % B.2. Si la LUT se termina, caer a velocidad constante
+        ELSE:
+            next_player.y <- next_player.y + terminal_speed
+
+        % Si la copia virtual del jugador colisiona con el mapa,
+        % retroceder verticalmente pixel por pixel hasta que ya no haya colisión
+        WHILE(checkCollissionsWithMap(next_player)):
+            next_player.y <- next_player.y - 1
+            % Recordar que al restarle un número a la posición en y
+            % el jugador retrocede
+
+    % ----------------------------------------------------------------
+
+    % Actualizar posición del jugador (Antes de renderizarlo)
+    player.x <- next_player.x
+    player.y <- next_player.y
+
+END FUNCTION

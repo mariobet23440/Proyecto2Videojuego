@@ -1,0 +1,94 @@
+PROYECTILES - PSEUDOCÓDIGO
+CREADO POR: Mario Alejandro Betancourt Franco
+DESCRIPCIÓN: Procesamiento de PROYECTILES
+
+Para permitir la existencia de proyectiles se considera lo siguiente:
+1. Cada jugador tendrá un espacio finito en la memoria para la estructuras de sus proyectiles (Sprites)
+2. Cuando el jugador ingresa un input para disparar un proyectil, se crea una nueva estructuras.
+3. Cuando el proyectil colisiona con el otro jugador o con la pantalla, este se borra de la memoria.
+4. Cada proyectil apunta a un sprite con una animación asociada.
+5. Los proyectiles solo pueden moverse horizontalmente
+
+A esta técnica se le llama object pooling
+
+Se estima que en la escena puede haber un máximo de hasta 10 proyectiles al mismo tiempo
+
+// Características de los sprites de proyectiles
+Cada estructura Sprite contiene 4 números de 16 bits x, y, w, h.
+
+// Variables globales
+UINT16 p1_proyectile_addrs[20] = []
+UINT16 p2_proyectile_addrs[20] = []
+
+// FUNCIONES AUXILIARES
+puntero malloc(data) ->  Asigna una nueva región de memoria en heap.
+             - Entrada: Dato que se introducirá en la memoria 
+free(puntero addr) -> Librerar el contenido de la memoria del puntero addr
+
+% ESTRUCTURAS DE DATOS
+STRUCT SPRITE =
+{
+    UINT16 x,   % Posición horizontal
+    UINT16 y,   % Posición vertical
+    UINT16 w,   % Alto
+    UINT16 h,   % Ancho
+    UINT16 bmid    % Bitmap ID
+}
+
+// Velocidades de proyectiles correspondientes a IDs
+ENUM PROYECTILE_SPEEDS =
+{
+    PROYECTIL1_SPEED = 5, % bmid = 0
+    PROYECTIL2_SPEED = 1  % bmid = 1
+    % ... 
+}
+
+% Tabla de consulta de datos de proyectiles
+STRUCT Proyectile
+{
+    UINT16 w
+    UINT16 h
+    UINT16 bmid
+}
+
+STRUCT PROYECTILES_LUT
+{
+    Proyectile proy_A
+    Proyectile proy_B
+    ...
+}
+
+% Crear un puntero en la posición del jugador
+FUNCTION create_proyectile(SPRITE player, UINT16 proyectile_id, UINT16*[] proyectile_array)
+    % Número de datos del mismo tipo en estructura SPRITE
+    COUNT <- 5
+
+    % Asignar dato en el heap y obtener el puntero de la dirección
+    UINT16* dest <- malloc(COUNT * sizeof(UINT_16));
+    
+    % Datos de proyectil
+    w <- PROYECTILES_LUT.proy_dummy.w
+    h <- PROYECTILES_LUT.proy_dummy.h
+    bmid <- PROYECTILES_LUT.proy_dummy.bmid
+
+    % Llenar la memoria con los datos del jugador
+    dest[0] <- player.x
+    dest[1] <- player.y
+    dest[2] <- w
+    dest[3] <- h
+    dest[4] <- bmid
+
+    proyectile_array[proyectile_id] <- dest 
+
+
+% Destruir información sobre un proyectil
+FUNCTION destroy_proyectile(UINT16 proyectile_id, UINT16*[] proyectile_array)
+    % Librerar el proyectil con proyectile_id
+    free(proyectile_array[proyectile_id]);
+
+
+FUNCTION render_proyectile(UINT16 proyectile_id, UINT16*[] proyectile_array):
+    pointer_0 <- proyectile_array[proyectile_id]
+    Sprite proy_sprite = read(pointer)
+
+    draw_Bitmap(proy_sprite.x, proy_sprite.y, proy_sprite.w, proy_sprite.h)

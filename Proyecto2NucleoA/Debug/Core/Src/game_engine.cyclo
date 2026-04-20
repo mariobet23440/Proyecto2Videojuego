@@ -1,0 +1,10 @@
+../Core/Src/game_engine.c:28:8:Input	14
+../Core/Src/game_engine.c:159:6:renderTilemap	3
+../Core/Src/game_engine.c:177:6:renderPlayer	1
+../Core/Src/game_engine.c:192:6:renderProjectiles	4
+../Core/Src/game_engine.c:218:9:isGrounded	3
+../Core/Src/game_engine.c:234:9:sidewaysCollissionCheck	3
+../Core/Src/game_engine.c:249:9:mapCollissionCheck	5
+../Core/Src/game_engine.c:272:6:initProjectiles	2
+../Core/Src/game_engine.c:280:6:createProjectile	4
+../Core/Src/game_engine.c:297:6:updateProjectiles	5

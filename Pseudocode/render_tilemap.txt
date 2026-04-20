@@ -1,0 +1,54 @@
+% RENDERIZAR TILEMAP
+
+% ENTRADAS: Matriz de bloques de fondo
+% PROCESO: Dibujar tilemap en pantalla
+% SALIDA: Ninguna
+
+% CONSTANTES
+SCREEN_WIDTH_PX       <- 320 % Ancho de pantalla en pixeles
+SCREEN_HEIGHT_PX      <- 240 % Alto de pantalla en pixeles
+TILE_SIZE_PX          <- 16  % Longitud de lado de tile en pixeles
+TILEMAP_WIDTH_TILES   <- 20  % Tamaño horizontal de tilemap en tiles
+TILEMAP_HEIGHT_TILES  <- 20  % Tamaño horizontal de tilemap en tiles
+SCREEN_WIDTH_TILES <- SCREEN_WIDTH_PX / TILE_SIZE   % Ancho de pantalla en tiles
+SCREEN_HEIGHT_TILES <- SCREEN_HEIGHT_PX / TILE_SIZE  % Alto de pantalla en tiles 
+
+% ESTRUCTURAS DE DATOS
+% Esta enumeración representa el tileset utilizado.
+ENUM tileset = {
+    TILE0,
+    TILE1,
+    TILE2,
+    TILE3... }
+
+% FUNCIONES AUXILIARES
+drawTile(UINT16 tile_id, UINT16 x, UINT16 y, UINT16 w, UINT16 h)
+% Dibuja el tile correspondiente a tile_id, en las coordenadas (x,y)
+% con ancho w y alto h
+
+FUNCTION render_tilemap(E UINT16[TILEMAP_HEIGHT_TILES][TILEMAP_WIDTH_TILES] tilemap) 
+    % Iterar por filas y luego por elementos de filas
+    FOR (j = 0, j < (SCREEN_HEIGHT_TILES - 1), j++):
+        FOR (i = 0, i < (SCREEN_WIDTH_TILES - 1), i++):
+            % Obtener coordenadas de tile
+            UINT16 x1 <- i*TILE_SIZE
+            UINT16 y1 <- j*TILE_SIZE
+            
+            % En caso sean necesarias, coordenadas de la otra esquina 
+            % UINT16 x2 <- (i + 1)*TILE_SIZE
+            % UINT16 y2 <- (j + 1)*TILE_SIZE
+            
+            UINT16 tile_id <- tilemap[j][i]
+
+            % Trazar tile
+            drawTile(tile_id, x1, y1, TILE_SIZE, TILE_SIZE)
+
+NOTAS GENERALES: Al reemplazar la función HAL para la transmisión SPI, la velocidad de transmisión de datos
+                 a la pantalla se vuelve significativamente más rápida... Tanto así que para un juego de fondo 
+                 estático las optimizaciones a esta función (por batching o dirty rectangles) son de poca utilidad,
+                 dado que no es necesario actualizar constantemente los elementos en la escena. Podemos
+                 quedarnos con esta función.
+
+
+
+

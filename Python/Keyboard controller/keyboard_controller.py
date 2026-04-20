@@ -15,7 +15,7 @@ except Exception as e:
     exit()
 
 # Diccionario para rastrear el estado de cada tecla
-teclas = {'w': False, 'a': False, 's': False, 'd': False}
+teclas = {'w': False, 'a': False, 's': False, 'd': False, "f" : False}
 
 def on_press(key):
     try:
@@ -38,7 +38,7 @@ def on_release(key):
 listener = keyboard.Listener(on_press=on_press, on_release=on_release)
 listener.start()
 
-print("CONTROLES ACTIVOS: W, A, S, D | SALIR: ESC")
+print("CONTROLES ACTIVOS: W, A, S, D, F | SALIR: ESC")
 
 try:
     while listener.running:
@@ -49,6 +49,7 @@ try:
         if teclas['s']: estado |= 2  # Bit 1
         if teclas['a']: estado |= 4  # Bit 2
         if teclas['d']: estado |= 8  # Bit 3
+        if teclas['f']: estado |= 16  # Bit 3
 
         # ENVIAR COMO BYTE PURO
         # bytes([estado]) convierte el número 5 en el binario 00000101

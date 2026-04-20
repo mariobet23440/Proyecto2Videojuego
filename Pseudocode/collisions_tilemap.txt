@@ -1,0 +1,54 @@
+TILEMAP COLLISSION CHECK - PSEUDOCÓDIGO
+CREADO POR: Mario Alejandro Betancourt Franco
+DESCRIPCIÓN: Programa para detectar colisiones entre jugador y mapa
+
+ENTRADA: Estructura de datos de jugador, tilemap
+PROCESO: Revisar si el jugador choca con un tile "solido" del tilemap
+SALIDA: Retornar un valor booleano TRUE si hay una colisión y FALSE
+        en caso contrario.
+
+REQUERIMIENTOS: Todas las celdas del tilemap con valores iguales a 0 representan el fondo
+
+% -------------------------------------------------------------------------------------
+% CONSTANTES
+SCREEN_WIDTH_PX       <- 320 % Ancho de pantalla en pixeles
+SCREEN_HEIGHT_PX      <- 240 % Alto de pantalla en pixeles
+TILE_SIZE_PX          <- 16  % Longitud de lado de tile en pixeles
+TILEMAP_WIDTH_TILES   <- 20  % Tamaño horizontal de tilemap en tiles
+TILEMAP_HEIGHT_TILES  <- 20  % Tamaño horizontal de tilemap en tiles
+SCREEN_WIDTH_TILES <- SCREEN_WIDTH_PX / TILE_SIZE   % Ancho de pantalla en tiles
+SCREEN_HEIGHT_TILES <- SCREEN_HEIGHT_PX / TILE_SIZE  % Alto de pantalla en tiles 
+% -------------------------------------------------------------------------------------
+
+% -------------------------------------------------------------------------------------
+% ESTRUCTRUAS DE DATOS
+STRUCT PLAYER : Estructura que representa un jugador (un rectángulo)
+    - x : Posición x en pantalla de esquina superior izquierda
+    - y : Posición y en pantalla de esquina superior izquierda
+    - w : Ancho de rectángulo
+    - h : Altura de rectángulo 
+    - jump_index : Índice actual en LUT de salto (jump_deltay)
+
+ENUM tileset = {
+    TILE0,
+    TILE1,
+    TILE2,
+    TILE3... }
+% -------------------------------------------------------------------------------------
+
+FUNCTION tilemapCollissionCheck(E PLAYER player, E UINT16[TILEMAP_HEIGHT_TILES][TILEMAP_WIDTH_TILES] tilemap)
+    % 1. Aproximar la posición de las esquinas del jugador en una matriz del tilemap
+    UINT16 left     <- player.x // TILE_SIZE
+    UINT16 right    <- (player.x + player.w) // TILE_SIZE 
+    UINT16 up       <- player.y // TILE_SIZE 
+    UINT16 down     <- (player.y + player.h) // TILE_SIZE
+
+    % 2. Si alguna de las esquinas está en el lugar de un tile != 0 devolver TRUE
+    IF(tilemap[up][left]    != 0): RETURN TRUE
+    IF(tilemap[up][right]   != 0): RETURN TRUE
+    IF(tilemap[down][left]  != 0): RETURN TRUE
+    IF(tilemap[down][right] != 0): RETURN TRUE
+
+    % 3. En caso contrario, devolver FALSE
+    RETURN FALSE
+END FUNCTION
