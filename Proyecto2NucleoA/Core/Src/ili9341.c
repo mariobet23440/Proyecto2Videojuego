@@ -290,8 +290,7 @@ void FillRect(unsigned int x, unsigned int y, unsigned int w, unsigned int h, un
 //***************************************************************************************************************************************
 // Función para dibujar texto - parámetros ( texto, coordenada x, cordenada y, color, background)
 //***************************************************************************************************************************************
-void LCD_Print(char *text, int x, int y, int fontSize, int color,
-		int background) {
+void LCD_Print(char *text, int x, int y, int fontSize, int color, int background) {
 
 	int fontXSize;
 	int fontYSize;

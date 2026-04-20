@@ -25,10 +25,18 @@ Projectile p1_bullets[MAX_PROJECTILES];
 // --------------------------------------------------------------------------------------------
 // INPUT
 // --------------------------------------------------------------------------------------------
-Sprite Input(uint8_t serial_input, Sprite player, uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES], uint16_t* jump_index)
+Player Input(uint8_t serial_input, Player player, uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES], uint16_t* jump_index)
 {
 	// Creamos una copia temporal de la estructura del jugador
-	Sprite next_player = player;
+	Sprite next_player = player.sprite;
+
+	// Entradas seriales
+	uint8_t key_up 	  = player.keyset.up;
+	// uint8_t key_down  = player.keyset.down;
+	uint8_t key_left  = player.keyset.left;
+	uint8_t key_right = player.keyset.right;
+	uint8_t key_fire  = player.keyset.fire;
+
 
 	// ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 	// MOVIMIENTO VERTICAL
@@ -36,7 +44,7 @@ Sprite Input(uint8_t serial_input, Sprite player, uint16_t tilemap[TMP_Y_TILES][
 	if(isGrounded(next_player, tilemap))
 	{
 		// A.1. Si la tecla UP está presionada, saltar
-		if(serial_input & KEY_UP)
+		if(serial_input & key_up)
 		{
 			*jump_index = 1;
 			next_player.y += jump_deltay[1];
@@ -104,9 +112,10 @@ Sprite Input(uint8_t serial_input, Sprite player, uint16_t tilemap[TMP_Y_TILES][
 	// MOVIMIENTO HORIZONTAL
 
 	// 1. Movimiento a la izquierda
-	if(serial_input & KEY_LEFT)
+	if(serial_input & key_left)
 	{
 		next_player.x -= delta_x;
+		next_player.direction = DIRECTION_LEFT;
 
 		// Si al movernos a la izquierda chocamos con algo...
 		if(sidewaysCollissionCheck(next_player, tilemap))
@@ -120,9 +129,10 @@ Sprite Input(uint8_t serial_input, Sprite player, uint16_t tilemap[TMP_Y_TILES][
 	}
 
 	// 2. Movimiento a la derecha
-	if(serial_input & KEY_RIGHT)
+	if(serial_input & key_right)
 	{
 		next_player.x += delta_x;
+		next_player.direction = DIRECTION_RIGHT;
 
 		// Si al movernos a la derecha chocamos con algo...
 		if(sidewaysCollissionCheck(next_player, tilemap))
@@ -140,9 +150,9 @@ Sprite Input(uint8_t serial_input, Sprite player, uint16_t tilemap[TMP_Y_TILES][
 
 	// ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 	// DISPARAR PROYECTILES
-	if (serial_input & KEY_FIRE){
+	if (serial_input & key_fire){
 	  // Creamos proyectil saliendo del jugador hacia la derecha (dirección 1)
-	  createProjectile(player, 1);
+	  createProjectile(next_player, next_player.direction);
 
 	  // Opcional: Limpiar el bit de disparo para evitar ráfaga infinita
 	  // uart_input[0] &= ~KEY_FIRE;
@@ -150,7 +160,8 @@ Sprite Input(uint8_t serial_input, Sprite player, uint16_t tilemap[TMP_Y_TILES][
 	// ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 	// Actualizar posición del jugador antes de renderizarlo.
-	return next_player;
+	Player output = {player.id, next_player, player.health, player.keyset};
+	return output;
 }
 
 // --------------------------------------------------------------------------------------------
@@ -174,14 +185,14 @@ void renderTilemap(uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES], const uint16_t ti
 	}
 }
 
-void renderPlayer(Sprite player)
+void renderPlayer(Player player)
 {
-	float xo = player.xo;
-	float yo = player.yo;
-	float x  = player.x;
-	float y  = player.y;
-	float w  = player.w;
-	float h  = player.h;
+	float xo = player.sprite.xo;
+	float yo = player.sprite.yo;
+	float x  = player.sprite.x;
+	float y  = player.sprite.y;
+	float w  = player.sprite.w;
+	float h  = player.sprite.h;
 
 	FillRect(xo,yo,w,h,COLOR_SKY);
 
@@ -212,31 +223,49 @@ void renderProjectiles(void) {
     }
 }
 
+// Dibujar barra de vida
+void RenderHPBar(float current, float max, BarStyle style) {
+    float ratio = current / max;
+    if (ratio < 0) ratio = 0;
+
+    uint16_t green_w = (uint16_t)(style.w * ratio);
+    uint16_t red_w   = style.w - green_w;
+
+    if (!style.inverted) {
+        // Normal: Verde izquierda, Rojo derecha
+        FillRect(style.x, style.y, green_w, style.h, style.color_full);
+        FillRect(style.x + green_w, style.y, red_w, style.h, style.color_empty);
+    } else {
+        // Invertida (para el lado derecho de la pantalla)
+        FillRect(style.x, style.y, red_w, style.h, style.color_empty);
+        FillRect(style.x + red_w, style.y, green_w, style.h, style.color_full);
+    }
+}
+
 // --------------------------------------------------------------------------------------------
 // COLISIONES
 // --------------------------------------------------------------------------------------------
-uint8_t isGrounded(Sprite player, uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES])
-{
-    // Usamos un pequeño margen (offset) de 2 píxeles para no tocar las paredes laterales
-    uint16_t left_foot  = (player.x + 2) / TILE_SIZE;
-    uint16_t right_foot = (player.x + player.w - 2) / TILE_SIZE;
-
-    // Revisamos exactamente el píxel debajo de los pies
-    uint16_t down = (player.y + player.h + 1) / TILE_SIZE;
-
-    // Si el sensor de los pies detecta un bloque sólido...
-    if(tilemap[down][left_foot] & 1)  return TRUE;
-    if(tilemap[down][right_foot] & 1) return TRUE;
-
-    return FALSE;
-}
-
-uint8_t sidewaysCollissionCheck(Sprite player, uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES])
+uint8_t isGrounded(Sprite sprite, uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES])
 {
 	// 1. Aproximar la posición de las esquinas del jugador en el tilemap
-	uint16_t left 	= player.x / TILE_SIZE;
-	uint16_t right 	= (player.x + player.w) / TILE_SIZE;
-	uint16_t up		= player.y / TILE_SIZE;
+	uint16_t left 	= sprite.x / TILE_SIZE;
+	uint16_t right 	= (sprite.x + sprite.w) / TILE_SIZE;
+	uint16_t down 	= (sprite.y + sprite.h) / TILE_SIZE;
+
+	// 2. Si alguna de las esquinas está en el lugar de un tile != 0 devolver TRUE
+	if(tilemap[down][left]  != 0) return TRUE;
+	if(tilemap[down][right] != 0) return TRUE;
+
+	// 3. En caso contrario, devolver false
+	return FALSE;
+}
+
+uint8_t sidewaysCollissionCheck(Sprite sprite, uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES])
+{
+	// 1. Aproximar la posición de las esquinas del jugador en el tilemap
+	uint16_t left 	= sprite.x / TILE_SIZE;
+	uint16_t right 	= (sprite.x + sprite.w) / TILE_SIZE;
+	uint16_t up		= sprite.y / TILE_SIZE;
 
 	// 2. Si alguna de las esquinas está en el lugar de un tile != 0 devolver TRUE
 	if(tilemap[up][left]  != 0) 	return TRUE;
@@ -246,13 +275,13 @@ uint8_t sidewaysCollissionCheck(Sprite player, uint16_t tilemap[TMP_Y_TILES][TMP
 	return FALSE;
 }
 
-uint8_t mapCollissionCheck(Sprite player, uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES])
+uint8_t mapCollissionCheck(Sprite sprite, uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES])
 {
 	// 1. Aproximar la posición de las esquinas del jugador en el tilemap
-	uint16_t left 	= player.x / TILE_SIZE;
-	uint16_t right 	= (player.x + player.w) / TILE_SIZE;
-	uint16_t up		= player.y / TILE_SIZE;
-	uint16_t down 	= (player.y + player.h) / TILE_SIZE;
+	uint16_t left 	= sprite.x / TILE_SIZE;
+	uint16_t right 	= (sprite.x + sprite.w) / TILE_SIZE;
+	uint16_t up		= sprite.y / TILE_SIZE;
+	uint16_t down 	= (sprite.y + sprite.h) / TILE_SIZE;
 
 	// 2. Si alguna de las esquinas está en el lugar de un tile != 0 devolver TRUE
 	if(tilemap[up][left]  != 0) 	return TRUE;
@@ -262,6 +291,13 @@ uint8_t mapCollissionCheck(Sprite player, uint16_t tilemap[TMP_Y_TILES][TMP_X_TI
 
 	// 3. En caso contrario, devolver false
 	return FALSE;
+}
+
+uint8_t CheckCollisionAABB(Sprite s1, Sprite s2) {
+    return (s1.x < s2.x + s2.w &&
+            s1.x + s1.w > s2.x &&
+            s1.y < s2.y + s2.h &&
+            s1.y + s1.h > s2.y);
 }
 
 // --------------------------------------------------------------------------------------------
@@ -277,12 +313,12 @@ void initProjectiles(void) {
 }
 
 // CREAR PROYECTIL - Buscar un espacio vacío en el pool y activarlo
-void createProjectile(Sprite player, int8_t dir) {
+void createProjectile(Sprite sprite, int8_t dir) {
     for(int i = 0; i < MAX_PROJECTILES; i++) {
     	// Si se encuentra un espacio libre (alive = 0) llenarlo de datos
         if(p1_bullets[i].alive == 0) {
-            p1_bullets[i].sprite.x = player.x + (dir > 0 ? player.w : -4);
-            p1_bullets[i].sprite.y = player.y + (player.h / 2);
+            p1_bullets[i].sprite.x = sprite.x + (dir > 0 ? sprite.w : -4);
+            p1_bullets[i].sprite.y = sprite.y + (sprite.h / 2);
             p1_bullets[i].sprite.w = 4; // Tamaño fijo del proyectil
             p1_bullets[i].sprite.h = 4;
             p1_bullets[i].direction = dir;
@@ -294,7 +330,7 @@ void createProjectile(Sprite player, int8_t dir) {
 }
 
 // ACTUALIZAR Y RENDERIZAR
-void updateProjectiles(void) {
+void updateProjectiles(Player *p1, Player *p2, uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES]) {
 	// Iterar por cada proyectil en el pool
     for (int i = 0; i < MAX_PROJECTILES; i++) {
         // Si la bala está "viva"
@@ -311,7 +347,24 @@ void updateProjectiles(void) {
                 p1_bullets[i].alive = 0;
             }
 
-            // Aquí podrías agregar colisiones con el mapa en el futuro
+            // 4. Detectar colisión con el oponente (ejemplo: p2)
+			if (CheckCollisionAABB(p1_bullets[i].sprite, p2->sprite)) {
+				p2->health.current -= 10; // Restar vida
+				p1_bullets[i].alive = 0;  // Destruir bala
+
+				// Limitar que la vida no sea menor a 0
+				if (p2->health.current < 0) p2->health.current = 0;
+			}
+
+			// 5. Detectar colisión con el mapa
+			if (mapCollissionCheck(p1_bullets[i].sprite, tilemap))
+			{
+				p1_bullets[i].alive = 0;  // Destruir bala
+			}
         }
     }
 }
+
+// --------------------------------------------------------------------------------------------
+// GUI
+// --------------------------------------------------------------------------------------------

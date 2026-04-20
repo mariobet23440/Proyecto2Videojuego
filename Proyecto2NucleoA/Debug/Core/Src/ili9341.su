@@ -8,6 +8,6 @@
 ../Core/Src/ili9341.c:250:6:Rect	24	static
 ../Core/Src/ili9341.c:272:6:FillRect	32	static
 ../Core/Src/ili9341.c:293:6:LCD_Print	104	dynamic
-../Core/Src/ili9341.c:358:6:LCD_Bitmap	40	static
-../Core/Src/ili9341.c:381:6:LCD_BitmapTransparent	40	static
-../Core/Src/ili9341.c:404:6:LCD_Sprite	64	static
+../Core/Src/ili9341.c:357:6:LCD_Bitmap	40	static
+../Core/Src/ili9341.c:380:6:LCD_BitmapTransparent	40	static
+../Core/Src/ili9341.c:403:6:LCD_Sprite	64	static

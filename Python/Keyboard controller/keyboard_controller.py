@@ -15,7 +15,8 @@ except Exception as e:
     exit()
 
 # Diccionario para rastrear el estado de cada tecla
-teclas = {'w': False, 'a': False, 's': False, 'd': False, "f" : False}
+teclas = {'w': False, 'a': False, 'd': False, "f": False,
+          "j": False, "i": False, "l": False, "p": False}
 
 def on_press(key):
     try:
@@ -38,7 +39,8 @@ def on_release(key):
 listener = keyboard.Listener(on_press=on_press, on_release=on_release)
 listener.start()
 
-print("CONTROLES ACTIVOS: W, A, S, D, F | SALIR: ESC")
+print("CONTROLES JUGADOR 1: W, A, D, F | SALIR: ESC")
+print("CONTROLES JUGADOR 2: J, I, L, P | SALIR: ESC")
 
 try:
     while listener.running:
@@ -46,10 +48,13 @@ try:
         # KEY_UP (1), KEY_DOWN (2), KEY_LEFT (4), KEY_RIGHT (8)
         estado = 0
         if teclas['w']: estado |= 1  # Bit 0
-        if teclas['s']: estado |= 2  # Bit 1
-        if teclas['a']: estado |= 4  # Bit 2
-        if teclas['d']: estado |= 8  # Bit 3
-        if teclas['f']: estado |= 16  # Bit 3
+        if teclas['a']: estado |= 2  # Bit 1
+        if teclas['d']: estado |= 4  # Bit 3
+        if teclas['f']: estado |= 8  # Bit 
+        if teclas['i']: estado |= 16  # Bit 0
+        if teclas['j']: estado |= 32  # Bit 1
+        if teclas['l']: estado |= 64  # Bit 3
+        if teclas['p']: estado |= 128  # Bit 
 
         # ENVIAR COMO BYTE PURO
         # bytes([estado]) convierte el número 5 en el binario 00000101

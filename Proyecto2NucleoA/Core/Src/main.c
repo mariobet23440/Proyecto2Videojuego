@@ -36,6 +36,20 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 
+// Llaves de control de jugador 1
+#define P1_KEY_UP	     1
+#define P1_KEY_DOWN		 2
+#define P1_KEY_LEFT		 4
+#define P1_KEY_RIGHT     8
+#define P1_KEY_FIRE		 16
+
+// Llaves de control de jugador 2
+#define P2_KEY_UP	     1
+#define P2_KEY_DOWN		 2
+#define P2_KEY_LEFT		 4
+#define P2_KEY_RIGHT     8
+#define P2_KEY_FIRE		 16
+
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -86,7 +100,31 @@ const uint16_t tile_colors[] = {
 // Estado del juego
 uint8_t uart_input[1] = {0};
 uint16_t jump_index = 0;
-Sprite player1 = {50, 50, 50, 50, TILE_SIZE, TILE_SIZE};
+
+// 1. DEFINICIÓN DE OBJETOS (Fuera de main para que sean globales)
+// Usamos llaves anidadas para cada sub-estructura
+Player p1 = {
+    .id = 1,
+    .sprite = { .x = 50, .y = 150, .w = 16, .h = 16, .direction = DIRECTION_LEFT},
+    .health = { .current = 100, .max = 100 },
+    .keyset = { .up = 0x01, .left = 0x02, .right = 0x04, .fire = 0x08 }
+};
+
+Player p2 = {
+    .id = 2,
+    .sprite = { .x = 250, .y = 150, .w = 16, .h = 16, .direction = DIRECTION_RIGHT },
+    .health = { .current = 100, .max = 100 },
+    .keyset = { .up = 0x10, .left = 0x20, .right = 0x40, .fire = 0x80 }
+};
+
+// Estilos de las barras (pueden ser constantes)
+const BarStyle style_p1 = { .x = 10,  .y = 10, .w = 50, .h = 6, .color_full = 0x07E0, .color_empty = 0xF800, .inverted = 0 };
+const BarStyle style_p2 = { .x = 260, .y = 10, .w = 50, .h = 6, .color_full = 0x07E0, .color_empty = 0xF800, .inverted = 1 };
+
+uint16_t p1_jump_idx = 0;
+uint16_t p2_jump_idx = 0;
+
+
 
 /* USER CODE END PV */
 
@@ -138,10 +176,15 @@ int main(void)
     LCD_Clear(0x00); // Fondo negro
 
     // 1. Configurar posición inicial del jugador
-    player1.xo = 50;
-    player1.yo = 50;
-    player1.x  = 50;
-    player1.y  = 50;
+    p1.sprite.xo = 50;
+    p1.sprite.yo = 50;
+    p1.sprite.x  = 50;
+    p1.sprite.y  = 50;
+
+    p2.sprite.xo = 100;
+	p2.sprite.yo = 500;
+	p2.sprite.x  = 100;
+	p2.sprite.y  = 50;
 
     // 2. Inicializar proyectiles
     initProjectiles();
@@ -158,26 +201,58 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  // === I. UPDATE (Lógica y Física) ===
+//	  // === I. UPDATE (Lógica y Física) ===
+//
+//	  // Actualizar posición del jugador (pasando jump_index por referencia)
+//	  player1 = Input(uart_input[0], player1, tilemap, &jump_index);
+//
+//	  // Actualizar posición de todas las balas activas
+//	  updateProjectiles();
+//
+//	  // === II. RENDER (Dibujo en pantalla) ===
+//
+//	  renderPlayer(player1);    // Dibuja al jugador y borra su rastro xo, yo
+//	  renderProjectiles();      // Dibuja balas y borra sus rastros viejos
+//	  RenderHealthBar(player1.hp_bar);
+//	  RenderHealthBar(player2.hp_bar);
+//
+//	  // === III. SYNC (Control de velocidad) ===
+//
+//	  HAL_Delay(15); // Aproximadamente 60 FPS
+//
+//	  // Actualizar coordenadas previas para el siguiente frame
+//	  player1.sprite.xo = player1.sprite.x;
+//	  player1.sprite.yo = player1.sprite.y;
 
-	  // Actualizar posición del jugador (pasando jump_index por referencia)
-	  player1 = Input(uart_input[0], player1, tilemap, &jump_index);
+	  // --- A. ENTRADA ---
+	  // Supongamos que recibes un byte por UART que representa las teclas
+	  // raw_serial_input = Recibir_Byte_UART();
 
-	  // Actualizar posición de todas las balas activas
-	  updateProjectiles();
+	  // --- B. LÓGICA ---
+	  // Actualizamos el jugador (Pasamos p1 y recibimos el nuevo estado)
+	  // Nota: Si usas punteros como te sugerí antes, sería p1 = Input(..., &p1, ...);
+	  p1 = Input(uart_input[0], p1, tilemap, &p1_jump_idx);
+	  p2 = Input(uart_input[0], p2, tilemap, &p2_jump_idx);
 
-	  // === II. RENDER (Dibujo en pantalla) ===
+	  // Actualizar proyectiles y detectar colisiones
+	  updateProjectiles(&p1,&p2, tilemap);
 
-	  renderPlayer(player1);    // Dibuja al jugador y borra su rastro xo, yo
-	  renderProjectiles();      // Dibuja balas y borra sus rastros viejos
+	  // --- C. RENDERIZADO ---
+	  // Solo dibujamos lo que cambió para no saturar el bus SPI
+	  renderPlayer(p1);
+	  renderPlayer(p2);
+	  renderProjectiles();
+	  RenderHPBar(p1.health.current, p1.health.max, style_p1);
+	  RenderHPBar(p2.health.current, p2.health.max, style_p2);
 
-	  // === III. SYNC (Control de velocidad) ===
+	  // Control de framerate (aprox 30-60 fps)
+	  HAL_Delay(16);
 
-	  HAL_Delay(15); // Aproximadamente 60 FPS
+	  p1.sprite.xo = p1.sprite.x;
+	  p1.sprite.yo = p1.sprite.y;
 
-	  // Actualizar coordenadas previas para el siguiente frame
-	  player1.xo = player1.x;
-	  player1.yo = player1.y;
+	  p2.sprite.xo = p2.sprite.x;
+	  p2.sprite.yo = p2.sprite.y;
 
     /* USER CODE END WHILE */
 
