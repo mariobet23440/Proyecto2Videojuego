@@ -26,6 +26,7 @@
 #include "bitmaps.h"
 #include <string.h>
 #include "game_engine.h"
+#include "game_fsm.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -175,31 +176,31 @@ int main(void)
   MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
     LCD_Init();
-    LCD_Clear(0x00); // Fondo negro
+    //LCD_Clear(0x00); // Fondo negro
 
-    // 1. Configurar posición inicial del jugador
-    p1.sprite.xo = 50;
-    p1.sprite.yo = 50;
-    p1.sprite.x  = 50;
-    p1.sprite.y  = 50;
-
-    p2.sprite.xo = 100;
-	p2.sprite.yo = 500;
-	p2.sprite.x  = 100;
-	p2.sprite.y  = 50;
-
-    // 2. Inicializar proyectiles
-    initProjectiles();
-
-    // 3. Dibujar el mapa
-    renderTilemap(tilemap, tile_colors);
-
-    // 4. Escrubf udrbvagw
-    LCD_Print(font_p1.text, font_p1.x, font_p1.y, font_p1.fontSize, font_p1.color, font_p1.background);
-    LCD_Print(font_p2.text, font_p2.x, font_p2.y, font_p2.fontSize, font_p2.color, font_p2.background);
-
-    // 4. Activar la recepción por interrupción (IMPORTANTÍSIMO)
-    HAL_UART_Receive_IT(&huart2, uart_input, 1);
+//    // 1. Configurar posición inicial del jugador
+//    p1.sprite.xo = 50;
+//    p1.sprite.yo = 50;
+//    p1.sprite.x  = 50;
+//    p1.sprite.y  = 50;
+//
+//    p2.sprite.xo = 100;
+//	p2.sprite.yo = 500;
+//	p2.sprite.x  = 100;
+//	p2.sprite.y  = 50;
+//
+//    // 2. Inicializar proyectiles
+//    initProjectiles();
+//
+//    // 3. Dibujar el mapa
+//    renderTilemap(tilemap, tile_colors);
+//
+//    // 4. Escrubf udrbvagw
+//    LCD_Print(font_p1.text, font_p1.x, font_p1.y, font_p1.fontSize, font_p1.color, font_p1.background);
+//    LCD_Print(font_p2.text, font_p2.x, font_p2.y, font_p2.fontSize, font_p2.color, font_p2.background);
+//
+//    // 4. Activar la recepción por interrupción (IMPORTANTÍSIMO)
+//    HAL_UART_Receive_IT(&huart2, uart_input, 1);
 
   /* USER CODE END 2 */
 
@@ -207,27 +208,41 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  // -- A. Lógica de entradas --
-	  p1 = Input(uart_input[0], p1, tilemap, &p1_jump_idx);
-	  p2 = Input(uart_input[0], p2, tilemap, &p2_jump_idx);
+//	  // -- A. Lógica de entradas --
+//	  p1 = Input(uart_input[0], p1, tilemap, &p1_jump_idx);
+//	  p2 = Input(uart_input[0], p2, tilemap, &p2_jump_idx);
+//
+//	  // Actualizar proyectiles y detectar colisiones
+//	  updateProjectiles(&p1,&p2, tilemap);
+//
+//	  // --- B. RENDERIZADO ---
+//	  // Solo dibujamos lo que cambió para no saturar el bus SPI
+//	  renderPlayerOptimized(&p1);
+//	  renderPlayerOptimized(&p2);
+//	  renderProjectiles();
+//	  RenderHPBar(p1.health.current, p1.health.max, style_p1);
+//	  RenderHPBar(p2.health.current, p2.health.max, style_p2);
+//
+//	  // --- C. ACTUALIZACIÓN ---
+//	  updatePlayerPos(&p1);
+//	  updatePlayerPos(&p2);
+//
+//	  // Control de framerate (aprox 30-60 fps)
+//	  HAL_Delay(16);
 
-	  // Actualizar proyectiles y detectar colisiones
-	  updateProjectiles(&p1,&p2, tilemap);
+	  // ---------------- EJEMPLO FSM --------------------------
 
-	  // --- B. RENDERIZADO ---
-	  // Solo dibujamos lo que cambió para no saturar el bus SPI
-	  renderPlayerOptimized(&p1);
-	  renderPlayerOptimized(&p2);
-	  renderProjectiles();
-	  RenderHPBar(p1.health.current, p1.health.max, style_p1);
-	  RenderHPBar(p2.health.current, p2.health.max, style_p2);
+	  // --- B. EJECUTAR MÁQUINA DE ESTADOS ---
+	  // Esta función vive en game_fsm.c y controla todo
+	  GameStateMachine(uart_input[0]);
 
-	  // --- C. ACTUALIZACIÓN ---
-	  updatePlayerPos(&p1);
-	  updatePlayerPos(&p2);
+	  // --- C. CONTROL DE FRAMERATE (Sincronización) ---
+	  // Aproximadamente 30-60 cuadros por segundo
+	  // Esto evita que el juego corra a velocidades absurdas
+	  HAL_Delay(33);
 
-	  // Control de framerate (aprox 30-60 fps)
-	  HAL_Delay(16);
+	  // (Opcional) Limpiar el input después de procesarlo para evitar repeticiones accidentales
+	  // serial_input = 0;
 
     /* USER CODE END WHILE */
 

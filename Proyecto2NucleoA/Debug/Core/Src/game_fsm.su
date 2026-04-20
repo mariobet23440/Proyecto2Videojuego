@@ -1,0 +1,8 @@
+../Core/Src/game_fsm.c:23:6:GameStateMachine	16	static
+../Core/Src/game_fsm.c:60:6:InitTitleAnimation	16	static
+../Core/Src/game_fsm.c:70:6:UpdateAndDrawTitleAnimation	24	static
+../Core/Src/game_fsm.c:92:6:InitFireworks	16	static
+../Core/Src/game_fsm.c:99:6:CreateExplosion	40	static
+../Core/Src/game_fsm.c:121:6:UpdateAndDrawTitleFireworks	16	static
+../Core/Src/game_fsm.c:137:6:RenderTitleScreen	16	static
+../Core/Src/game_fsm.c:150:6:RenderMenuScreen	32	static

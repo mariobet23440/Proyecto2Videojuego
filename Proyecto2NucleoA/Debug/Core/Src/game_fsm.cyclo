@@ -1,0 +1,8 @@
+../Core/Src/game_fsm.c:23:6:GameStateMachine	5
+../Core/Src/game_fsm.c:60:6:InitTitleAnimation	2
+../Core/Src/game_fsm.c:70:6:UpdateAndDrawTitleAnimation	3
+../Core/Src/game_fsm.c:92:6:InitFireworks	2
+../Core/Src/game_fsm.c:99:6:CreateExplosion	2
+../Core/Src/game_fsm.c:121:6:UpdateAndDrawTitleFireworks	2
+../Core/Src/game_fsm.c:137:6:RenderTitleScreen	1
+../Core/Src/game_fsm.c:150:6:RenderMenuScreen	5

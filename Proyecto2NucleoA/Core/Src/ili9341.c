@@ -351,6 +351,71 @@ void LCD_Print(char *text, int x, int y, int fontSize, int color, int background
 		LCD_CS_H();
 	}
 }
+
+// Misma función de antes, pero animada
+void LCD_Print_Animated(char *text, int x, int y, int fontSize, int color, int background) {
+
+	int fontXSize;
+	int fontYSize;
+
+	if (fontSize == 1) {
+		fontXSize = fontXSizeSmal;
+		fontYSize = fontYSizeSmal;
+	}
+	if (fontSize == 2) {
+		fontXSize = fontXSizeBig;
+		fontYSize = fontYSizeBig;
+	}
+	if (fontSize == 3) {
+		fontXSize = fontXSizeNum;
+		fontYSize = fontYSizeNum;
+	}
+
+	char charInput;
+	int cLength = strlen(text);
+	int charDec;
+	int c;
+	//int charHex;
+	char char_array[cLength + 1];
+	for (int i = 0; text[i] != '\0'; i++) {
+		char_array[i] = text[i];
+	}
+
+	//text.toCharArray(char_array, cLength + 1);
+
+	for (int i = 0; i < cLength; i++) {
+		charInput = char_array[i];
+		charDec = (int) charInput;
+		//HAL_GPIO_WritePin(LCD_CS_GPIO_Port, LCD_CS_Pin, GPIO_PIN_RESET);
+		LCD_CS_L();
+		SetWindows(x + (i * fontXSize), y, x + (i * fontXSize) + fontXSize - 1,
+				y + fontYSize);
+		long charHex1;
+		for (int n = 0; n < fontYSize; n++) {
+			if (fontSize == 1) {
+				charHex1 = pgm_read_word_near(
+						smallFont + ((charDec - 32) * fontYSize) + n);
+			}
+			if (fontSize == 2) {
+				charHex1 = pgm_read_word_near(
+						bigFont + ((charDec - 32) * fontYSize) + n);
+			}
+			for (int t = 1; t < fontXSize + 1; t++) {
+				if ((charHex1 & (1 << (fontXSize - t))) > 0) {
+					c = color;
+				} else {
+					c = background;
+				}
+				LCD_DATA(c >> 8);
+				LCD_DATA(c);
+			}
+		}
+		//HAL_GPIO_WritePin(LCD_CS_GPIO_Port, LCD_CS_Pin, GPIO_PIN_SET);
+		LCD_CS_H();
+
+		HAL_Delay(10);
+	}
+}
 //***************************************************************************************************************************************
 // Función para dibujar una imagen a partir de un arreglo de colores (Bitmap) Formato (Color 16bit R 5bits G 6bits B 5bits)
 //***************************************************************************************************************************************

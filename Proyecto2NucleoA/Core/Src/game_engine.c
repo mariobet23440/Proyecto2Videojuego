@@ -182,6 +182,9 @@ void renderTilemap(uint16_t tilemap[TMP_Y_TILES][TMP_X_TILES], const uint16_t ti
 
 			// Dibujar tile (Por el momento es un rectángulo)
 			FillRect(x, y, TILE_SIZE, TILE_SIZE, tile_colors[tile_id]);
+
+			// Animación
+			HAL_Delay(10 * j / SCREEN_HEIGHT_TILES);
 		}
 	}
 }

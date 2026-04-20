@@ -37,6 +37,8 @@
 #define COLOR_BLUE      0x001F
 #define COLOR_BLACK     0x0000
 #define COLOR_WHITE     0xFFFF
+#define COLOR_GREEN     0x0400
+#define COLOR_YELLOW    0xFFE0
 
 // Dimensiones de Tilemap
 #define TMP_X_TILES   20
