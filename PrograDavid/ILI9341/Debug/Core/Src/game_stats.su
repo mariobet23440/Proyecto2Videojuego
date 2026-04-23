@@ -1,0 +1,7 @@
+../Core/Src/game_stats.c:20:6:CargarDiseñoNivel	128	static
+../Core/Src/game_stats.c:43:6:ConfigurarDañoAlien	16	static
+../Core/Src/game_stats.c:56:5:CheckCollisionAABB	24	static
+../Core/Src/game_stats.c:66:6:AplicarColisionesPlataformas	32	static
+../Core/Src/game_stats.c:97:6:DibujarHUD	48	static
+../Core/Src/game_stats.c:128:6:MostrarPantallaVictoria	24	static
+../Core/Src/game_stats.c:141:6:DibujarPlataformas	40	static

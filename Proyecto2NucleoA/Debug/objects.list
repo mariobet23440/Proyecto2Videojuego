@@ -1,3 +1,5 @@
+"./Core/Src/damark_lib.o"
+"./Core/Src/fatfs_sd.o"
 "./Core/Src/font.o"
 "./Core/Src/game_engine.o"
 "./Core/Src/game_fsm.o"
